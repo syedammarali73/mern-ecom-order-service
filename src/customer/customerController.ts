@@ -4,9 +4,8 @@ import type { AuthRequest } from "../types/index.js";
 import type { Logger } from "winston";
 
 export class CustomerController {
-    constructor(private readonly logger: Logger) {
+    constructor(private readonly logger: Logger) { }
 
-    }
     getCustomer = async (req: AuthRequest, res: Response) => {
         const { sub, firstName, lastName, email } = req.auth;
 
@@ -26,5 +25,29 @@ export class CustomerController {
         });
         this.logger.info('New customer created successfully.')
         return res.json(newCustomer)
+    }
+
+    addresses = async (req: AuthRequest, res: Response) => {
+        const { sub: userId } = req.auth;
+
+        const customer = await customerModel.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                userId
+            },
+            {
+                $push: {
+                    addresses: {
+                        text: req.body.addresses,
+                        // todo: implement it later
+                        isDefault: false
+                    }
+                }
+            },
+            { new: true }
+        )
+
+        this.logger.info(`Address update successfully for the customer ${customer?._id}`)
+        return res.json(customer);
     }
 }

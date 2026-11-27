@@ -11,4 +11,6 @@ const customer = new CustomerController(logger);
 
 router.get('/', authenticate, asyncWrapper((req, res) => customer.getCustomer(req as AuthRequest, res)));
 
+router.patch('/addresses/:id', authenticate, asyncWrapper((req, res) => customer.addresses(req as AuthRequest, res)));
+
 export default router;
