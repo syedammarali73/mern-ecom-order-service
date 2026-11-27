@@ -3,12 +3,12 @@ import { asyncWrapper } from '../utils.js';
 import { CustomerController } from './customerController.js';
 import authenticate from '../common/middleware/authenticate.js';
 import type { AuthRequest } from '../types/index.js';
+import logger from '../config/logger.js';
 
 const router = express.Router();
 
-const customer = new CustomerController();
+const customer = new CustomerController(logger);
 
-router.get('/', authenticate, asyncWrapper((req, res) => customer.getCustomer(req as AuthRequest, res)))
-
+router.get('/', authenticate, asyncWrapper((req, res) => customer.getCustomer(req as AuthRequest, res)));
 
 export default router;
