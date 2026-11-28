@@ -21,6 +21,7 @@
     "cookie-parser": "^1.4.6",
     "express": "^4.19.2",
     "express-jwt": "^8.4.1",
+    "express-validator": "^7.3.2",
     "http-errors": "^2.0.0",
     "js-yaml": "^4.1.0",
     "jwks-rsa": "^3.1.0",
