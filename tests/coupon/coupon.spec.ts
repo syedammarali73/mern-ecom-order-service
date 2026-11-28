@@ -1,0 +1,114 @@
+import app from '../../src/app.js';
+import request from 'supertest';
+import createJWKSMock from 'mock-jwks';
+import couponModel from '../../src/coupon/couponModel.js';
+import mongoose from 'mongoose';
+import config from 'config';
+import { Roles } from '../../src/constants.ts/index.js';
+
+describe('Coupon endpoints', () => {
+    let jwks: ReturnType<typeof createJWKSMock>;
+
+    const adminPayload = {
+        sub: 'admin-1',
+        role: Roles.ADMIN,
+        tenant: 0,
+    };
+    const managerPayload = {
+        sub: 'manager-1',
+        role: Roles.MANAGER,
+        tenant: 42,
+    };
+    const customerPayload = {
+        sub: 'customer-1',
+        role: Roles.CUSTOMER,
+        tenant: 42,
+    };
+    const couponInput = {
+        title: 'Enjoy ten percent off',
+        code: 'ENJOY_10',
+        discount: 10,
+        validUpto: '2030-12-31T23:59:59.000Z',
+        tenant: 42,
+    };
+
+    const tokenFor = (payload: typeof adminPayload | typeof managerPayload | typeof customerPayload) =>
+        jwks.token(payload);
+
+    const authorize = (payload: typeof adminPayload | typeof managerPayload | typeof customerPayload) =>
+        ({ Cookie: [`accessToken=${tokenFor(payload)}`] });
+
+    beforeAll(async () => {
+        jwks = createJWKSMock('http://localhost:5501');
+        await mongoose.connect(config.get<string>('database.MONGO_TEST_URI'));
+    });
+
+    beforeEach(() => jwks.start());
+
+    afterEach(async () => {
+        jwks.stop();
+        await couponModel.deleteMany({});
+    });
+
+    afterAll(async () => {
+        await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+    });
+
+    describe('POST /coupons', () => {
+        it('allows an admin to create a coupon for a tenant', async () => {
+            const response = await request(app)
+                .post('/coupons')
+                .set(authorize(adminPayload))
+                .send(couponInput);
+
+            expect(response.status).toBe(201);
+            expect(response.body).toEqual(expect.objectContaining({
+                title: couponInput.title,
+                code: couponInput.code,
+                discount: couponInput.discount,
+                tenant: couponInput.tenant,
+            }));
+            expect(new Date(response.body.validUpto).toISOString()).toBe(couponInput.validUpto);
+            expect(await couponModel.countDocuments({ tenant: 42, code: 'ENJOY_10' })).toBe(1);
+        });
+
+        it('allows a manager to create a coupon for their tenant', async () => {
+            const response = await request(app)
+                .post('/coupons')
+                .set(authorize(managerPayload))
+                .send(couponInput);
+
+            expect(response.status).toBe(201);
+            expect(response.body.tenant).toBe(42);
+        });
+
+        it('does not allow a manager to create a coupon for another tenant', async () => {
+            const response = await request(app)
+                .post('/coupons')
+                .set(authorize(managerPayload))
+                .send({ ...couponInput, tenant: 99 });
+
+            expect(response.status).toBe(403);
+            expect(await couponModel.countDocuments()).toBe(0);
+        });
+
+        it('does not allow other roles to create coupons', async () => {
+            const response = await request(app)
+                .post('/coupons')
+                .set(authorize(customerPayload))
+                .send(couponInput);
+
+            expect(response.status).toBe(403);
+        });
+
+        it('validates required coupon fields', async () => {
+            const response = await request(app)
+                .post('/coupons')
+                .set(authorize(adminPayload))
+                .send({ title: couponInput.title });
+
+            expect(response.status).toBe(400);
+        });
+    });
+});
