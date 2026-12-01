@@ -79,6 +79,27 @@ export class CouponController {
         return res.json(updatedCoupon);
     };
 
+    delete = async (req: AuthRequest, res: Response, next: NextFunction) => {
+        const couponId = req.params.id;
+        if (!couponId || !mongoose.isValidObjectId(couponId)) {
+            return next(createHttpError(400, "Invalid coupon id"));
+        }
+
+        const role = req.auth.role.toLowerCase();
+        const tenantFilter = role === "manager" ? Number(req.auth.tenant) : undefined;
+        if (role === "manager" && (!req.auth.tenant || tenantFilter === undefined || !Number.isInteger(tenantFilter) || tenantFilter < 1)) {
+            return next(createHttpError(403, "Manager tenant is required"));
+        }
+
+        const deletedCoupon = await this.couponService.deleteCoupon(couponId, tenantFilter);
+        if (!deletedCoupon) {
+            return next(createHttpError(404, "Coupon not found"));
+        }
+
+        this.logger.info(`Coupon deleted successfully: ${deletedCoupon._id}`);
+        return res.status(204).end();
+    };
+
     verify = async (req: Request, res: Response, next: NextFunction) => {
         const result = validationResult(req);
         if (!result.isEmpty()) {

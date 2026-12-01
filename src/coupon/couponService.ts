@@ -22,4 +22,9 @@ export class CouponService {
             runValidators: true,
         });
     }
+
+    deleteCoupon = async (id: string, tenant?: number) => {
+        const filter = tenant === undefined ? { _id: id } : { _id: id, tenant };
+        return await couponModel.findOneAndDelete(filter);
+    }
 }

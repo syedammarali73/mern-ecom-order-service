@@ -214,6 +214,64 @@ describe('Coupon endpoints', () => {
         });
     });
 
+    describe('DELETE /coupons/:id', () => {
+        it('allows an admin to delete a coupon', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .delete(`/coupons/${coupon._id}`)
+                .set(authorize(adminPayload));
+
+            expect(response.status).toBe(204);
+            expect(await couponModel.findById(coupon._id)).toBeNull();
+        });
+
+        it('allows a manager to delete a coupon in their tenant', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .delete(`/coupons/${coupon._id}`)
+                .set(authorize(managerPayload));
+
+            expect(response.status).toBe(204);
+            expect(await couponModel.findById(coupon._id)).toBeNull();
+        });
+
+        it('does not allow a manager to delete a coupon from another tenant', async () => {
+            const coupon = await couponModel.create({ ...couponInput, tenant: 99 });
+            const response = await request(app)
+                .delete(`/coupons/${coupon._id}`)
+                .set(authorize(managerPayload));
+
+            expect(response.status).toBe(404);
+            expect(await couponModel.findById(coupon._id)).not.toBeNull();
+        });
+
+        it('does not allow customers to delete coupons', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .delete(`/coupons/${coupon._id}`)
+                .set(authorize(customerPayload));
+
+            expect(response.status).toBe(403);
+            expect(await couponModel.findById(coupon._id)).not.toBeNull();
+        });
+
+        it('returns 404 when the coupon does not exist', async () => {
+            const response = await request(app)
+                .delete(`/coupons/${new mongoose.Types.ObjectId()}`)
+                .set(authorize(adminPayload));
+
+            expect(response.status).toBe(404);
+        });
+
+        it('returns 400 for an invalid coupon id', async () => {
+            const response = await request(app)
+                .delete('/coupons/not-an-object-id')
+                .set(authorize(adminPayload));
+
+            expect(response.status).toBe(400);
+        });
+    });
+
     describe('POST /coupons/verify', () => {
         it('validates the coupon code and tenant fields', async () => {
             const response = await request(app)
