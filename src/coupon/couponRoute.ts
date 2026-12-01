@@ -9,6 +9,7 @@ import couponValidation from "./couponValidation.js";
 import { canAccessCouponTenant } from "./couponTenantAccess.js";
 import type { AuthRequest } from "../types/index.js";
 import { CouponService } from "./couponService.js";
+import couponVerifyValidation from "./couponVerifyValidation.js";
 
 
 const router = express.Router();
@@ -22,5 +23,7 @@ router.post("/",
     couponValidation,
     canAccessCouponTenant,
     asyncWrapper((req, res, next) => couponController.create(req as AuthRequest, res as Response, next as NextFunction)));
+
+router.post("/verify", authenticate, couponVerifyValidation, asyncWrapper(couponController.verify));
 
 export default router;

@@ -5,4 +5,8 @@ export class CouponService {
     createCoupon = async (coupon: Coupon) => {
         return await couponModel.create({ ...coupon })
     }
+
+    verifyCoupon = async (code: string, tenant: number) => {
+        return await couponModel.findOne({ code, tenant });
+    }
 }

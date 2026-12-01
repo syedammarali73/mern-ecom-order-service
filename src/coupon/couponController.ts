@@ -35,4 +35,30 @@ export class CouponController {
 
         return res.status(201).json(newCoupon);
     };
+
+    verify = async (req: Request, res: Response, next: NextFunction) => {
+        const result = validationResult(req);
+        if (!result.isEmpty()) {
+            return next(createHttpError(400, result.array()));
+        }
+
+        const { code, tenant } = req.body;
+
+        const coupon = await this.couponService.verifyCoupon(code, tenant);
+
+        if (!coupon) {
+            const error = createHttpError(400, "Coupon does not exists");
+            return next(error);
+        }
+
+        // validate expiry
+        const currentDate = new Date();
+        const couponDate = new Date(coupon.validUpto);
+
+        if (currentDate <= couponDate) {
+            return res.json({ valid: true, discount: coupon.discount });
+        }
+
+        return res.json({ valid: false, discount: 0 });
+    }
 }

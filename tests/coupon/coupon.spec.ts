@@ -111,4 +111,36 @@ describe('Coupon endpoints', () => {
             expect(response.status).toBe(400);
         });
     });
+
+    describe('POST /coupons/verify', () => {
+        it('validates the coupon code and tenant fields', async () => {
+            const response = await request(app)
+                .post('/coupons/verify')
+                .set(authorize(customerPayload))
+                .send({ code: 'ENJOY_10' });
+
+            expect(response.status).toBe(400);
+        });
+
+        it('rejects a malformed coupon code', async () => {
+            const response = await request(app)
+                .post('/coupons/verify')
+                .set(authorize(customerPayload))
+                .send({ code: 'INVALID CODE', tenant: 42 });
+
+            expect(response.status).toBe(400);
+        });
+
+        it('looks up a coupon using a numeric tenant id', async () => {
+            await couponModel.create(couponInput);
+
+            const response = await request(app)
+                .post('/coupons/verify')
+                .set(authorize(customerPayload))
+                .send({ code: 'ENJOY_10', tenant: '42' });
+
+            expect(response.status).toBe(200);
+            expect(response.body).toEqual({ valid: true, discount: couponInput.discount });
+        });
+    });
 });
