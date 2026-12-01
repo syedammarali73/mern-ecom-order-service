@@ -55,6 +55,45 @@ describe('Coupon endpoints', () => {
         await mongoose.disconnect();
     });
 
+    describe('GET /coupons', () => {
+        it('allows an admin to list coupons across tenants', async () => {
+            await couponModel.create([
+                couponInput,
+                { ...couponInput, code: 'ANOTHER_10', tenant: 99 },
+            ]);
+
+            const response = await request(app)
+                .get('/coupons')
+                .set(authorize(adminPayload));
+
+            expect(response.status).toBe(200);
+            expect(response.body).toHaveLength(2);
+        });
+
+        it('returns only coupons belonging to the manager tenant', async () => {
+            await couponModel.create([
+                couponInput,
+                { ...couponInput, code: 'ANOTHER_10', tenant: 99 },
+            ]);
+
+            const response = await request(app)
+                .get('/coupons')
+                .set(authorize(managerPayload));
+
+            expect(response.status).toBe(200);
+            expect(response.body).toHaveLength(1);
+            expect(response.body[0].tenant).toBe(managerPayload.tenant);
+        });
+
+        it('does not allow customers to list coupons', async () => {
+            const response = await request(app)
+                .get('/coupons')
+                .set(authorize(customerPayload));
+
+            expect(response.status).toBe(403);
+        });
+    });
+
     describe('POST /coupons', () => {
         it('allows an admin to create a coupon for a tenant', async () => {
             const response = await request(app)

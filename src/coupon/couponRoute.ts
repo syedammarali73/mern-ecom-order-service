@@ -17,6 +17,11 @@ const router = express.Router();
 const couponService = new CouponService();
 const couponController = new CouponController(logger, couponService);
 
+router.get("/",
+    authenticate,
+    canAccess([Roles.ADMIN, Roles.MANAGER]),
+    asyncWrapper((req, res, next) => couponController.getCoupons(req as AuthRequest, res as Response, next)));
+
 router.post("/",
     authenticate,
     canAccess([Roles.ADMIN, Roles.MANAGER]),

@@ -9,4 +9,9 @@ export class CouponService {
     verifyCoupon = async (code: string, tenant: number) => {
         return await couponModel.findOne({ code, tenant });
     }
+
+    getCoupons = async (tenant?: number) => {
+        const filter = tenant === undefined ? {} : { tenant };
+        return await couponModel.find(filter).sort({ createdAt: -1 });
+    }
 }

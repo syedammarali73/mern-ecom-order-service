@@ -10,6 +10,18 @@ import type { Coupon } from "./couponTypes.js";
 export class CouponController {
     constructor(private readonly logger: Logger, private readonly couponService: CouponService) { }
 
+    getCoupons = async (req: AuthRequest, res: Response, next: NextFunction) => {
+        const role = req.auth.role.toLowerCase();
+        const tenantId = Number(req.auth.tenant);
+
+        if (role === "manager" && (!req.auth.tenant || !Number.isInteger(tenantId) || tenantId < 1)) {
+            return next(createHttpError(403, "Manager tenant is required"));
+        }
+
+        const coupons = await this.couponService.getCoupons(role === "manager" ? tenantId : undefined);
+        return res.json(coupons);
+    };
+
     create = async (req: AuthRequest, res: Response, next: NextFunction) => {
         // Validation
         const result = validationResult(req);
