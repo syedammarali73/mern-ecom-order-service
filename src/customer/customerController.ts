@@ -2,29 +2,34 @@ import type { Response } from "express";
 import customerModel from "./customerModel.js";
 import type { AuthRequest } from "../types/index.js";
 import type { Logger } from "winston";
+import type { CustomerService } from "./customerService.js";
+import type { NewCustomer } from "./customerTypes.js";
 
 export class CustomerController {
-    constructor(private readonly logger: Logger) { }
+    constructor(private readonly logger: Logger, private customerService: CustomerService) { }
 
     getCustomer = async (req: AuthRequest, res: Response) => {
         const { sub, firstName, lastName, email } = req.auth;
 
-        const customer = await customerModel.findOne({ userId: sub });
+        const customer = await this.customerService.getCustomer(sub);
 
         if (customer) {
             this.logger.info(`Customer already exists, customerId: ${sub}`)
             return res.json(customer);
         }
 
-        const newCustomer = await customerModel.create({
+        const newCustomer = {
             userId: sub,
             firstName,
             lastName,
             email,
             addresses: []
-        });
+        }
+
+        const createdCustomer = await this.customerService.createCustomer(newCustomer as NewCustomer);
+
         this.logger.info('New customer created successfully.')
-        return res.json(newCustomer)
+        return res.json(createdCustomer)
     }
 
     addresses = async (req: AuthRequest, res: Response) => {
