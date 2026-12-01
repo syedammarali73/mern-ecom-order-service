@@ -1,13 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
 import type { Logger } from "winston";
-import couponModel from "./couponModel.js";
 import { validationResult } from "express-validator";
 import createHttpError from "http-errors";
 import type { AuthRequest } from "../types/index.js";
+import type { CouponService } from "./couponService.js";
+import type { Coupon } from "./couponTypes.js";
 
 
 export class CouponController {
-    constructor(private readonly logger: Logger) { }
+    constructor(private readonly logger: Logger, private readonly couponService: CouponService) { }
 
     create = async (req: AuthRequest, res: Response, next: NextFunction) => {
         // Validation
@@ -21,15 +22,17 @@ export class CouponController {
 
         this.logger.debug(`coupon req.body title: ${title}, code: ${code}, validUpto: ${validUpto}, discount: ${discount}, tenant: ${tenant}`);
 
-        const coupon = await couponModel.create({
+        const coupon = {
             title,
             code,
             discount,
             validUpto,
             tenant
-        })
+        }
 
+        const newCoupon = await this.couponService.createCoupon(coupon as Coupon);
         this.logger.info("New coupon created successfully.");
-        return res.status(201).json(coupon);
+
+        return res.status(201).json(newCoupon);
     };
 }

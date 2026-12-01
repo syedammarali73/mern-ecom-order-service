@@ -8,10 +8,13 @@ import { Roles } from "../constants.ts/index.js";
 import couponValidation from "./couponValidation.js";
 import { canAccessCouponTenant } from "./couponTenantAccess.js";
 import type { AuthRequest } from "../types/index.js";
+import { CouponService } from "./couponService.js";
 
 
 const router = express.Router();
-const couponController = new CouponController(logger);
+
+const couponService = new CouponService();
+const couponController = new CouponController(logger, couponService);
 
 router.post("/",
     authenticate,
