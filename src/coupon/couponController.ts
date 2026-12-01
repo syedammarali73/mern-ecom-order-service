@@ -5,6 +5,7 @@ import createHttpError from "http-errors";
 import type { AuthRequest } from "../types/index.js";
 import type { CouponService } from "./couponService.js";
 import type { Coupon } from "./couponTypes.js";
+import mongoose from "mongoose";
 
 
 export class CouponController {
@@ -46,6 +47,36 @@ export class CouponController {
         this.logger.info("New coupon created successfully.");
 
         return res.status(201).json(newCoupon);
+    };
+
+    update = async (req: AuthRequest, res: Response, next: NextFunction) => {
+        const result = validationResult(req);
+        if (!result.isEmpty()) {
+            return next(createHttpError(400, result.array()));
+        }
+
+        const couponId = req.params.id;
+        if (!couponId || !mongoose.isValidObjectId(couponId)) {
+            return next(createHttpError(400, "Invalid coupon id"));
+        }
+
+        const { title, code, validUpto, discount, tenant } = req.body;
+        const coupon = { title, code, validUpto, discount, tenant } as Coupon;
+        const role = req.auth.role.toLowerCase();
+        const tenantFilter = role === "manager" ? Number(req.auth.tenant) : undefined;
+
+        const updatedCoupon = await this.couponService.updateCoupon(
+            couponId,
+            coupon,
+            tenantFilter,
+        );
+
+        if (!updatedCoupon) {
+            return next(createHttpError(404, "Coupon not found"));
+        }
+
+        this.logger.info(`Coupon updated successfully: ${updatedCoupon._id}`);
+        return res.json(updatedCoupon);
     };
 
     verify = async (req: Request, res: Response, next: NextFunction) => {

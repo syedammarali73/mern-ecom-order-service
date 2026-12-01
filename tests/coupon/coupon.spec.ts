@@ -151,6 +151,69 @@ describe('Coupon endpoints', () => {
         });
     });
 
+    describe('PUT /coupons/:id', () => {
+        it('allows an admin to update a coupon', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const updatedCoupon = { ...couponInput, title: 'Updated coupon', discount: 15 };
+
+            const response = await request(app)
+                .put(`/coupons/${coupon._id}`)
+                .set(authorize(adminPayload))
+                .send(updatedCoupon);
+
+            expect(response.status).toBe(200);
+            expect(response.body).toEqual(expect.objectContaining({
+                _id: coupon._id.toString(),
+                title: 'Updated coupon',
+                discount: 15,
+                tenant: couponInput.tenant,
+            }));
+            expect((await couponModel.findById(coupon._id))?.discount).toBe(15);
+        });
+
+        it('allows a manager to update a coupon in their tenant', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .put(`/coupons/${coupon._id}`)
+                .set(authorize(managerPayload))
+                .send({ ...couponInput, title: 'Manager update' });
+
+            expect(response.status).toBe(200);
+            expect(response.body.title).toBe('Manager update');
+        });
+
+        it('does not allow a manager to update a coupon from another tenant', async () => {
+            const coupon = await couponModel.create({ ...couponInput, tenant: 99 });
+            const response = await request(app)
+                .put(`/coupons/${coupon._id}`)
+                .set(authorize(managerPayload))
+                .send({ ...couponInput, tenant: 42, discount: 20 });
+
+            expect(response.status).toBe(404);
+            expect((await couponModel.findById(coupon._id))?.discount).toBe(couponInput.discount);
+        });
+
+        it('does not allow customers to update coupons', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .put(`/coupons/${coupon._id}`)
+                .set(authorize(customerPayload))
+                .send(couponInput);
+
+            expect(response.status).toBe(403);
+        });
+
+        it('validates the fields required to update a coupon', async () => {
+            const coupon = await couponModel.create(couponInput);
+            const response = await request(app)
+                .put(`/coupons/${coupon._id}`)
+                .set(authorize(adminPayload))
+                .send({ title: 'Updated only' });
+
+            expect(response.status).toBe(400);
+        });
+    });
+
     describe('POST /coupons/verify', () => {
         it('validates the coupon code and tenant fields', async () => {
             const response = await request(app)

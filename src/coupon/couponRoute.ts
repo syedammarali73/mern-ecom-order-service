@@ -29,6 +29,13 @@ router.post("/",
     canAccessCouponTenant,
     asyncWrapper((req, res, next) => couponController.create(req as AuthRequest, res as Response, next as NextFunction)));
 
+router.put("/:id",
+    authenticate,
+    canAccess([Roles.ADMIN, Roles.MANAGER]),
+    couponValidation,
+    canAccessCouponTenant,
+    asyncWrapper((req, res, next) => couponController.update(req as AuthRequest, res as Response, next as NextFunction)));
+
 router.post("/verify", authenticate, couponVerifyValidation, asyncWrapper(couponController.verify));
 
 export default router;

@@ -14,4 +14,12 @@ export class CouponService {
         const filter = tenant === undefined ? {} : { tenant };
         return await couponModel.find(filter).sort({ createdAt: -1 });
     }
+
+    updateCoupon = async (id: string, coupon: Coupon, tenant?: number) => {
+        const filter = tenant === undefined ? { _id: id } : { _id: id, tenant };
+        return await couponModel.findOneAndUpdate(filter, coupon, {
+            new: true,
+            runValidators: true,
+        });
+    }
 }
