@@ -52,16 +52,16 @@ describe('PATCH /customers/addresses/:id', () => {
             const response = await request(app)
                 .patch(`/customers/addresses/${customer._id}`)
                 .set('Cookie', [`accessToken=${customerToken}`])
-                .send({ addresses: '123 Main Street, Springfield' });
+                .send({ address: '123 Main Street, Springfield' });
 
             expect(response.status).toBe(200);
             expect(response.body._id).toBe(customer._id.toString());
-            expect(response.body.addresses).toEqual([
-                {
-                    text: '123 Main Street, Springfield',
-                    isDefault: false,
-                },
-            ]);
+            expect(response.body.addresses).toHaveLength(1);
+            expect(response.body.addresses[0]).toMatchObject({
+                text: '123 Main Street, Springfield',
+                isDefault: false,
+            });
+            expect(response.body.addresses[0]._id).toEqual(expect.any(String));
 
             const updatedCustomer = await customerModel.findById(customer._id);
             expect(updatedCustomer?.addresses).toHaveLength(1);
@@ -83,13 +83,19 @@ describe('PATCH /customers/addresses/:id', () => {
             const response = await request(app)
                 .patch(`/customers/addresses/${customer._id}`)
                 .set('Cookie', [`accessToken=${customerToken}`])
-                .send({ addresses: '123 Main Street, Springfield' });
+                .send({ address: '123 Main Street, Springfield' });
 
             expect(response.status).toBe(200);
-            expect(response.body.addresses).toEqual([
+            expect(response.body.addresses).toHaveLength(2);
+            expect(response.body.addresses).toMatchObject([
                 { text: '456 Oak Avenue', isDefault: true },
                 { text: '123 Main Street, Springfield', isDefault: false },
             ]);
+            expect(response.body.addresses.map((address: { _id: string }) => address._id)).toEqual([
+                expect.any(String),
+                expect.any(String),
+            ]);
+            expect(new Set(response.body.addresses.map((address: { _id: string }) => address._id)).size).toBe(2);
         });
 
         it('should not update a customer belonging to another user', async () => {
@@ -104,7 +110,7 @@ describe('PATCH /customers/addresses/:id', () => {
             const response = await request(app)
                 .patch(`/customers/addresses/${otherCustomer._id}`)
                 .set('Cookie', [`accessToken=${customerToken}`])
-                .send({ addresses: '123 Main Street, Springfield' });
+                .send({ address: '123 Main Street, Springfield' });
 
             expect(response.status).toBe(200);
             expect(response.body).toBeNull();
@@ -126,7 +132,7 @@ describe('PATCH /customers/addresses/:id', () => {
 
             const response = await request(app)
                 .patch(`/customers/addresses/${customer._id}`)
-                .send({ addresses: '123 Main Street, Springfield' });
+                .send({ address: '123 Main Street, Springfield' });
 
             expect(response.status).toBe(401);
         });
@@ -143,9 +149,10 @@ describe('PATCH /customers/addresses/:id', () => {
             const response = await request(app)
                 .patch(`/customers/addresses/${customer._id}`)
                 .set('Cookie', ['accessToken=invalid-token'])
-                .send({ addresses: '123 Main Street, Springfield' });
+                .send({ address: '123 Main Street, Springfield' });
 
             expect(response.status).toBe(401);
         });
     });
 });
+

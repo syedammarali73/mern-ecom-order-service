@@ -1,6 +1,7 @@
-import type { Response } from "express";
+import type { NextFunction, Response } from "express";
 import customerModel from "./customerModel.js";
-import mongoose from "mongoose";
+import { validationResult } from "express-validator";
+import createHttpError from "http-errors";
 import type { AuthRequest } from "../types/index.js";
 import type { Logger } from "winston";
 import type { CustomerService } from "./customerService.js";
@@ -54,6 +55,36 @@ export class CustomerController {
         )
 
         this.logger.info(`Address update successfully for the customer ${customer?._id}`)
+        return res.json(customer);
+    }
+
+
+    updateAddress = async (req: AuthRequest, res: Response, next: NextFunction) => {
+        const result = validationResult(req);
+        if (!result.isEmpty()) {
+            return next(createHttpError(400, result.array()));
+        }
+
+        const { sub: userId } = req.auth;
+        const { customerId, addressId } = req.params;
+        const text = req.body.text as string;
+
+        if (!customerId || !addressId) {
+            return next(createHttpError(400, 'Customer ID and address ID are required.'));
+        }
+
+        const customer = await this.customerService.updateAddress(
+            userId,
+            customerId,
+            addressId,
+            text
+        );
+
+        if (!customer) {
+            return res.status(404).json({ message: "Customer or address not found." });
+        }
+
+        this.logger.info(`Address ${addressId} updated for customer ${customerId}`);
         return res.json(customer);
     }
 }
