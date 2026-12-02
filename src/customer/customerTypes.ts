@@ -1,4 +1,7 @@
+import type { Types } from "mongoose";
+
 export interface Address {
+    _id: Types.ObjectId;
     text: string;
     isDefault: boolean;
 }

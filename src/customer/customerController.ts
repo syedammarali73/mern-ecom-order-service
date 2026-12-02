@@ -1,5 +1,6 @@
 import type { Response } from "express";
 import customerModel from "./customerModel.js";
+import mongoose from "mongoose";
 import type { AuthRequest } from "../types/index.js";
 import type { Logger } from "winston";
 import type { CustomerService } from "./customerService.js";
@@ -37,13 +38,13 @@ export class CustomerController {
 
         const customer = await customerModel.findOneAndUpdate(
             {
-                _id: req.params.id,
+                _id: req.params.customerId,
                 userId
             },
             {
                 $push: {
                     addresses: {
-                        text: req.body.addresses,
+                        text: req.body.address,
                         // todo: implement it later
                         isDefault: false
                     }

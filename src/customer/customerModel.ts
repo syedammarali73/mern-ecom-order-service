@@ -11,7 +11,7 @@ const addressSchema = new mongoose.Schema<Address>({
         required: false,
         default: false
     }
-}, { _id: false })
+})
 
 const customerSchema = new mongoose.Schema<Customer>({
     userId: {
