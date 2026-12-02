@@ -6,6 +6,7 @@ import type { AuthRequest } from '../types/index.js';
 import logger from '../config/logger.js';
 import { CustomerService } from './customerService.js';
 import addressUpdateValidation from './addressUpdateValidation.js';
+import addressDeleteValidation from './addressDeleteValidation.js';
 
 const router = express.Router();
 
@@ -20,5 +21,6 @@ router.patch('/addresses/:customerId', authenticate, asyncWrapper((req, res) => 
 
 router.patch('/:customerId/addresses/:addressId', authenticate, addressUpdateValidation, asyncWrapper((req, res, next) => customer.updateAddress(req as AuthRequest, res, next)));
 
+router.delete('/:customerId/addresses/:addressId', authenticate, addressDeleteValidation, asyncWrapper((req, res, next) => customer.deleteAddress(req as AuthRequest, res, next)));
 
 export default router;

@@ -120,6 +120,98 @@ describe('PATCH /customers/addresses/:id', () => {
         });
     });
 
+    describe('DELETE /customers/:customerId/addresses/:addressId', () => {
+        it('should delete only the requested address and preserve the customer and other addresses', async () => {
+            const customer = await customerModel.create({
+                userId: authPayload.sub,
+                firstName: authPayload.firstName,
+                lastName: authPayload.lastName,
+                email: authPayload.email,
+                addresses: [
+                    { text: '123 Main Street, Springfield', isDefault: false },
+                    { text: '456 Oak Avenue', isDefault: true },
+                ],
+            });
+            const [addressToDelete, addressToKeep] = customer.addresses;
+
+            const response = await request(app)
+                .delete(`/customers/${customer._id}/addresses/${addressToDelete!._id}`)
+                .set('Cookie', [`accessToken=${customerToken}`]);
+
+            expect(response.status).toBe(200);
+            expect(response.body._id).toBe(customer._id.toString());
+            expect(response.body.addresses).toHaveLength(1);
+            expect(response.body.addresses[0]).toMatchObject({
+                _id: addressToKeep!._id.toString(),
+                text: '456 Oak Avenue',
+                isDefault: true,
+            });
+
+            const customerAfterDelete = await customerModel.findById(customer._id);
+            expect(customerAfterDelete).not.toBeNull();
+            expect(customerAfterDelete?.addresses).toHaveLength(1);
+            expect(customerAfterDelete?.addresses[0]?._id.toString()).toBe(addressToKeep!._id.toString());
+        });
+
+        it('should preserve the customer when deleting its final address', async () => {
+            const customer = await customerModel.create({
+                userId: authPayload.sub,
+                firstName: authPayload.firstName,
+                lastName: authPayload.lastName,
+                email: authPayload.email,
+                addresses: [{ text: '123 Main Street, Springfield', isDefault: true }],
+            });
+            const addressId = customer!.addresses[0]!._id;
+
+            const response = await request(app)
+                .delete(`/customers/${customer._id}/addresses/${addressId}`)
+                .set('Cookie', [`accessToken=${customerToken}`]);
+
+            expect(response.status).toBe(200);
+            expect(response.body._id).toBe(customer._id.toString());
+            expect(response.body.addresses).toEqual([]);
+
+            const customerAfterDelete = await customerModel.findById(customer._id);
+            expect(customerAfterDelete).not.toBeNull();
+            expect(customerAfterDelete?.addresses).toHaveLength(0);
+        });
+
+        it('should not delete an address belonging to another user', async () => {
+            const otherCustomer = await customerModel.create({
+                userId: '202',
+                firstName: 'Another',
+                lastName: 'Customer',
+                email: 'another@example.com',
+                addresses: [{ text: '456 Oak Avenue', isDefault: true }],
+            });
+            const addressId = otherCustomer!.addresses[0]!._id;
+
+            const response = await request(app)
+                .delete(`/customers/${otherCustomer._id}/addresses/${addressId}`)
+                .set('Cookie', [`accessToken=${customerToken}`]);
+
+            expect(response.status).toBe(404);
+            const unchangedCustomer = await customerModel.findById(otherCustomer._id);
+            expect(unchangedCustomer).not.toBeNull();
+            expect(unchangedCustomer?.addresses).toHaveLength(1);
+            expect(unchangedCustomer?.addresses[0]?.text).toBe('456 Oak Avenue');
+        });
+
+        it('should reject invalid customer and address IDs', async () => {
+            const response = await request(app)
+                .delete('/customers/not-a-customer-id/addresses/not-an-address-id')
+                .set('Cookie', [`accessToken=${customerToken}`]);
+
+            expect(response.status).toBe(400);
+        });
+
+        it('should reject unauthenticated delete requests', async () => {
+            const response = await request(app)
+                .delete(`/customers/${new mongoose.Types.ObjectId()}/addresses/${new mongoose.Types.ObjectId()}`);
+
+            expect(response.status).toBe(401);
+        });
+    });
     describe('When unauthenticated', () => {
         it('should return 401 if access token is missing', async () => {
             const customer = await customerModel.create({

@@ -87,4 +87,27 @@ export class CustomerController {
         this.logger.info(`Address ${addressId} updated for customer ${customerId}`);
         return res.json(customer);
     }
+
+    deleteAddress = async (req: AuthRequest, res: Response, next: NextFunction) => {
+        const result = validationResult(req);
+        if (!result.isEmpty()) {
+            return next(createHttpError(400, result.array()));
+        }
+
+        const { sub: userId } = req.auth;
+        const { customerId, addressId } = req.params;
+
+        if (!customerId || !addressId) {
+            return next(createHttpError(400, "Customer ID and address ID are required."));
+        }
+
+        const customer = await this.customerService.deleteAddress(userId, customerId, addressId);
+
+        if (!customer) {
+            return res.status(404).json({ message: "Customer or address not found." });
+        }
+
+        this.logger.info(`Address ${addressId} deleted for customer ${customerId}`);
+        return res.json(customer);
+    }
 }

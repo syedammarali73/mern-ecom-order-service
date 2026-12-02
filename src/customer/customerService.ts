@@ -19,4 +19,12 @@ export class CustomerService {
             { new: true, runValidators: true }
         );
     }
+
+    deleteAddress = async (userId: string, customerId: string, addressId: string) => {
+        return customerModel.findOneAndUpdate(
+            { _id: customerId, userId, "addresses._id": addressId },
+            { $pull: { addresses: { _id: addressId } } },
+            { new: true }
+        );
+    }
 }
