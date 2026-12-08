@@ -1,5 +1,6 @@
 import { Kafka, type Consumer, type EachMessagePayload } from "kafkajs";
 import type { MessageBroker } from "../types/broker.js";
+import { handleProductUpdate } from "../productCache/productUpdateHandler.js";
 
 export class KafkaBroker implements MessageBroker {
     private consumer: Consumer;
@@ -29,6 +30,18 @@ export class KafkaBroker implements MessageBroker {
         await this.consumer.run({
             eachMessage: async ({ topic, partition, message }: EachMessagePayload) => {
                 // logic to handle incoming message
+                switch (topic) {
+                    case 'product':
+                        if (message.value === null) {
+                            console.warn('Skipping product update message with null value');
+                            return;
+                        }
+
+                        await handleProductUpdate(message.value.toString());
+                        return;
+                    default:
+                        console.log('Doing nothing...')
+                }
                 console.log({
                     value: message.value?.toString(),
                     topic,
