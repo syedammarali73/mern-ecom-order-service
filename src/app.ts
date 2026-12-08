@@ -4,6 +4,7 @@ import { globalErrorHandler } from "./common/middleware/globalErrorHandler.js";
 import cookieParser from "cookie-parser";
 import customerRouter from './customer/customerRoute.js';
 import couponRouter from './coupon/couponRoute.js';
+import orderRouter from './order/orderRoute.js';
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get("/health", (req: Request, res: Response) => {
 
 app.use('/customers', customerRouter);
 app.use("/coupons", couponRouter);
+app.use("/orders", orderRouter);
 
 app.use(globalErrorHandler);
 
