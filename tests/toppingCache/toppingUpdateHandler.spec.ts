@@ -8,6 +8,7 @@ describe('Topping update message handling', () => {
     const validMessage = {
         id: 'topping-123',
         price: 25,
+        tenantId: '42',
     };
 
     beforeAll(async () => {
@@ -35,6 +36,13 @@ describe('Topping update message handling', () => {
         expect(() => validateToppingMessage({ id: validMessage.id, price: '25' })).toThrow('price must be a finite number');
     });
 
+    it('rejects a message without a tenant id', () => {
+        expect(() => validateToppingMessage({
+            id: validMessage.id,
+            price: validMessage.price,
+        })).toThrow('tenantId must be a non-empty string');
+    });
+
     it('rejects invalid JSON', async () => {
         await expect(handleToppingUpdate('{invalid-json')).rejects.toThrow('failed to parse JSON');
     });
@@ -46,5 +54,6 @@ describe('Topping update message handling', () => {
         const cachedToppings = await toppingCacheModel.find({ toppingId: validMessage.id });
         expect(cachedToppings).toHaveLength(1);
         expect(cachedToppings[0]?.price).toBe(30);
+        expect(cachedToppings[0]?.tenantId).toBe(validMessage.tenantId);
     });
 });

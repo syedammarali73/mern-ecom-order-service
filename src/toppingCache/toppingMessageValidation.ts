@@ -16,5 +16,9 @@ export const validateToppingMessage = (value: unknown): ToppingMessage => {
         throw new Error("Invalid topping update message: price must be a finite number");
     }
 
+    if (typeof value.tenantId !== "string" || value.tenantId.trim().length === 0) {
+        throw new Error("Invalid topping update message: tenantId must be a non-empty string");
+    }
+
     return value as unknown as ToppingMessage;
 };

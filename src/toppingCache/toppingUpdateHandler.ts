@@ -13,7 +13,12 @@ export const handleToppingUpdate = async (value: string) => {
 
     return toppingCacheModel.updateOne(
         { toppingId: topping.id },
-        { $set: { price: topping.price } },
+        {
+            $set: {
+                price: topping.price,
+                tenantId: topping.tenantId
+            }
+        },
         { upsert: true, runValidators: true },
     );
 };
