@@ -60,3 +60,12 @@ export interface ProductPriceConfiguration {
   };
 }
 
+export interface CartItem {
+  _id: string;
+  qty: number;
+  chosenConfiguration: {
+    priceConfiguration: Record<string, string>;
+    selectedToppings: Array<{ _id: string }>;
+  };
+}
+
