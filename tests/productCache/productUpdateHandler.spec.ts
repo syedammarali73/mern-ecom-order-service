@@ -8,10 +8,12 @@ describe('Product update message validation', () => {
     const validMessage = {
         id: 'product-123',
         priceConfiguration: {
-            priceType: 'base',
-            availableOptions: {
-                Small: 10,
-                Large: 20,
+            size: {
+                priceType: 'base',
+                availableOptions: {
+                    Small: 10,
+                    Large: 20,
+                },
             },
         },
     };
@@ -43,8 +45,10 @@ describe('Product update message validation', () => {
         expect(() => validateProductMessage({
             ...validMessage,
             priceConfiguration: {
-                ...validMessage.priceConfiguration,
-                priceType: 'discount',
+                size: {
+                    ...validMessage.priceConfiguration.size,
+                    priceType: 'discount',
+                },
             },
         })).toThrow("priceType must be 'base' or 'additional'");
     });
@@ -53,8 +57,10 @@ describe('Product update message validation', () => {
         expect(() => validateProductMessage({
             ...validMessage,
             priceConfiguration: {
-                ...validMessage.priceConfiguration,
-                availableOptions: { Large: '20' },
+                size: {
+                    ...validMessage.priceConfiguration.size,
+                    availableOptions: { Large: '20' },
+                },
             },
         })).toThrow('availableOptions must contain numeric prices');
     });
@@ -68,6 +74,9 @@ describe('Product update message validation', () => {
 
         const cachedProduct = await productCacheModel.findOne({ productId: validMessage.id });
         expect(cachedProduct).not.toBeNull();
-        expect(JSON.parse(JSON.stringify(cachedProduct?.priceConfiguration))).toEqual(validMessage.priceConfiguration);
+        const sizeConfiguration = cachedProduct?.priceConfiguration.get('size');
+        expect(sizeConfiguration?.priceType).toBe('base');
+        expect(sizeConfiguration?.availableOptions.get('Small')).toBe(10);
+        expect(sizeConfiguration?.availableOptions.get('Large')).toBe(20);
     });
 });

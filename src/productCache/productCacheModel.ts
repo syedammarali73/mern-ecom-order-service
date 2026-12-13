@@ -21,7 +21,8 @@ const productCacheSchema = new mongoose.Schema<ProductPricingCache>({
         required: true
     },
     priceConfiguration: {
-        type: priceSchema,
+        type: Map,
+        of: priceSchema,
         required: true,
     }
 })

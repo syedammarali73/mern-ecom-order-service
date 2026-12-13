@@ -23,14 +23,20 @@ export interface PriceConfiguration {
     [key: string]: number;
   };
 }
+
+export interface CachedPriceConfiguration {
+  priceType: "base" | "additional";
+  availableOptions: Map<string, number>;
+}
+
 export interface ProductPricingCache {
   productId: string;
-  priceConfiguration: PriceConfiguration;
+  priceConfiguration: Map<string, CachedPriceConfiguration>;
 }
 
 export interface ProductMessage {
-  id: string,
-  priceConfiguration: PriceConfiguration
+  id: string;
+  priceConfiguration: ProductPriceConfiguration;
 }
 
 export interface ToppingPricingCache {
@@ -44,3 +50,13 @@ export interface ToppingMessage {
   price: number;
   tenantId: string;
 }
+
+export interface ProductPriceConfiguration {
+  [key: string]: {
+    priceType: "base" | "additional";
+    availableOptions: {
+      [key: string]: number;
+    };
+  };
+}
+
