@@ -6,6 +6,7 @@ import toppingCacheModel from "../toppingCache/toppingCacheModel.js";
 import type { Logger } from "winston";
 import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
+import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
 
 export class OrderController {
     constructor(
@@ -66,6 +67,16 @@ export class OrderController {
         const toppingsById = new Map<string, ToppingPricingCache>(
             toppingPricings.map((topping) => [topping.toppingId, topping]),
         );
+
+        const missingToppingIds = toppingIds.filter((toppingId) => !toppingsById.has(toppingId));
+        await Promise.all(missingToppingIds.map(async (toppingId) => {
+            const cachedTopping = await this.fetchAndCacheToppingPricing(toppingId);
+            if (!cachedTopping) {
+                this.logger.warn("Topping was not found in catalog", { toppingId });
+                throw createHttpError(503, `Pricing is unavailable for topping ${toppingId}`);
+            }
+            toppingsById.set(toppingId, cachedTopping);
+        }));
 
         const total = cart.reduce((cartTotal, item) => {
             const cachedProduct = productsById.get(item._id);
@@ -136,6 +147,70 @@ export class OrderController {
 
         this.logger.info("Cached product pricing from catalog", { productId });
         return cachedProduct;
+    };
+
+    private fetchAndCacheToppingPricing = async (toppingId: string): Promise<ToppingPricingCache | null> => {
+        this.logger.info("Fetching missing topping pricing from catalog", { toppingId });
+
+        let response: Response;
+        try {
+            response = await fetch(
+                `${this.catalogBaseUrl}/toppings/${encodeURIComponent(toppingId)}`,
+            );
+        } catch (error) {
+            this.logger.error("Catalog topping request failed", { toppingId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        if (response.status === 404) {
+            return null;
+        }
+        if (!response.ok) {
+            this.logger.error("Catalog returned an unsuccessful topping response", {
+                toppingId,
+                status: response.status,
+            });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        let toppingMessage: ReturnType<typeof validateToppingMessage>;
+        try {
+            const payload: unknown = await response.json();
+            if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+                throw new Error("Topping response must be an object");
+            }
+            const topping = payload as Record<string, unknown>;
+            toppingMessage = validateToppingMessage({
+                id: topping._id,
+                price: topping.price,
+                tenantId: topping.tenantId,
+            });
+        } catch (error) {
+            this.logger.error("Catalog returned an invalid topping pricing response", { toppingId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        if (toppingMessage.id !== toppingId) {
+            this.logger.error("Catalog returned pricing for a different topping", {
+                requestedToppingId: toppingId,
+                responseToppingId: toppingMessage.id,
+            });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        const cachedTopping = await toppingCacheModel.findOneAndUpdate(
+            { toppingId },
+            { $set: { price: toppingMessage.price, tenantId: toppingMessage.tenantId } },
+            { upsert: true, new: true, runValidators: true },
+        );
+
+        if (!cachedTopping) {
+            this.logger.error("Catalog topping pricing could not be persisted to cache", { toppingId });
+            throw createHttpError(503, `Unable to cache pricing for topping ${toppingId}`);
+        }
+
+        this.logger.info("Cached topping pricing from catalog", { toppingId });
+        return cachedTopping;
     };
 
     private calculateItemPrice = (

@@ -2,8 +2,9 @@ import type { Request, Response as ExpressResponse } from 'express';
 import type { Logger } from 'winston';
 import { jest } from '@jest/globals';
 import productCacheModel from '../../src/productCache/productCacheModel.js';
+import toppingCacheModel from '../../src/toppingCache/toppingCacheModel.js';
 import { OrderController } from '../../src/order/orderController.js';
-import type { ProductPricingCache } from '../../src/types/index.js';
+import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
 
 describe('OrderController', () => {
     afterEach(() => {
@@ -110,5 +111,71 @@ describe('OrderController', () => {
             productId,
         });
         expect(res.json).not.toHaveBeenCalled();
+    });
+
+    it('fetches and caches topping pricing when it is missing from cache', async () => {
+        const productId = 'product-with-cached-pricing';
+        const toppingId = 'topping-not-cached-yet';
+        const logger = {
+            info: jest.fn(),
+            debug: jest.fn(),
+            warn: jest.fn(),
+            error: jest.fn(),
+        } as unknown as Logger;
+        const controller = new OrderController(logger, 'http://catalog.test');
+        const req = {
+            body: {
+                cart: [{
+                    _id: productId,
+                    qty: 1,
+                    chosenConfiguration: {
+                        priceConfiguration: { Size: 'Medium' },
+                        selectedToppings: [{ _id: toppingId }],
+                    },
+                }],
+            },
+        } as Request;
+        const res = { json: jest.fn() } as unknown as ExpressResponse;
+        const cachedProduct = {
+            productId,
+            priceConfiguration: new Map([
+                ['Size', {
+                    priceType: 'base',
+                    availableOptions: new Map([['Medium', 500]]),
+                }],
+            ]),
+        } as ProductPricingCache;
+        const cachedTopping = {
+            toppingId,
+            price: 50,
+            tenantId: '1986',
+        } as ToppingPricingCache;
+
+        jest.spyOn(productCacheModel, 'find').mockImplementation(() => [cachedProduct] as never);
+        jest.spyOn(toppingCacheModel, 'find').mockImplementation(() => [] as never);
+        const cacheUpsert = jest.spyOn(toppingCacheModel, 'findOneAndUpdate')
+            .mockImplementation(() => Promise.resolve(cachedTopping) as never);
+        const catalogFetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                _id: toppingId,
+                price: 50,
+                tenantId: '1986',
+            }),
+        } as unknown as Response);
+
+        await controller.create(req, res);
+
+        expect(catalogFetch).toHaveBeenCalledWith(
+            `http://catalog.test/toppings/${toppingId}`,
+        );
+        expect(cacheUpsert).toHaveBeenCalledWith(
+            { toppingId },
+            { $set: { price: 50, tenantId: '1986' } },
+            { upsert: true, new: true, runValidators: true },
+        );
+        expect(res.json).toHaveBeenCalledWith({ totalPrice: 550 });
+        expect(logger.info).toHaveBeenCalledWith('Cached topping pricing from catalog', { toppingId });
     });
 });
