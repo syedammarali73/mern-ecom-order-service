@@ -1,13 +1,15 @@
-import { Kafka, type Consumer, type EachMessagePayload } from "kafkajs";
+import { Kafka, type Consumer, type EachMessagePayload, type Producer } from "kafkajs";
 import type { MessageBroker } from "../types/broker.js";
 import { handleProductUpdate } from "../productCache/productUpdateHandler.js";
 import { handleToppingUpdate } from "../toppingCache/toppingUpdateHandler.js";
 
 export class KafkaBroker implements MessageBroker {
     private consumer: Consumer;
+    private producer: Producer;
     constructor(clientId: string, brokers: string[]) {
         const kafka = new Kafka({ clientId, brokers });
         this.consumer = kafka.consumer({ groupId: clientId });
+        this.producer = kafka.producer();
     }
 
     /**
@@ -22,6 +24,21 @@ export class KafkaBroker implements MessageBroker {
     */
     async disconnectConsumer() {
         await this.consumer.disconnect();
+    };
+
+    async connectProducer() {
+        await this.producer.connect();
+    };
+
+    async disconnectProducer() {
+        await this.producer.disconnect();
+    };
+
+    async sendMessage(topic: string, message: string) {
+        await this.producer.send({
+            topic,
+            messages: [{ value: message }],
+        });
     };
 
     async consumeMessage(topics: string[], fromBeginning: boolean = false) {

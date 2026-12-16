@@ -5,6 +5,7 @@ import productCacheModel from '../../src/productCache/productCacheModel.js';
 import toppingCacheModel from '../../src/toppingCache/toppingCacheModel.js';
 import { OrderController } from '../../src/order/orderController.js';
 import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
+import type { MessageBroker } from '../../src/types/broker.js';
 
 describe('OrderController', () => {
     afterEach(() => {
@@ -19,7 +20,8 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const controller = new OrderController(logger, 'http://catalog.test');
+        const broker = { sendMessage: jest.fn(async () => {}) };
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
@@ -70,6 +72,12 @@ describe('OrderController', () => {
             { $set: { priceConfiguration: { Size: { priceType: 'base', availableOptions: { Medium: 500 } } } } },
             { upsert: true, new: true, runValidators: true },
         );
+        expect(broker.sendMessage).toHaveBeenCalledWith('product', JSON.stringify({
+            id: productId,
+            priceConfiguration: {
+                Size: { priceType: 'base', availableOptions: { Medium: 500 } },
+            },
+        }));
         expect(res.json).toHaveBeenCalledWith({ totalPrice: 1000 });
         expect(logger.info).toHaveBeenCalledWith('Cached product pricing from catalog', { productId });
     });
@@ -82,7 +90,8 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const controller = new OrderController(logger, 'http://catalog.test');
+        const broker = { sendMessage: jest.fn(async () => {}) };
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
@@ -110,6 +119,7 @@ describe('OrderController', () => {
         expect(logger.warn).toHaveBeenCalledWith('Product was not found in catalog', {
             productId,
         });
+        expect(broker.sendMessage).not.toHaveBeenCalled();
         expect(res.json).not.toHaveBeenCalled();
     });
 
@@ -122,7 +132,8 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const controller = new OrderController(logger, 'http://catalog.test');
+        const broker = { sendMessage: jest.fn(async () => {}) };
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
@@ -175,6 +186,11 @@ describe('OrderController', () => {
             { $set: { price: 50, tenantId: '1986' } },
             { upsert: true, new: true, runValidators: true },
         );
+        expect(broker.sendMessage).toHaveBeenCalledWith('topping', JSON.stringify({
+            id: toppingId,
+            price: 50,
+            tenantId: '1986',
+        }));
         expect(res.json).toHaveBeenCalledWith({ totalPrice: 550 });
         expect(logger.info).toHaveBeenCalledWith('Cached topping pricing from catalog', { toppingId });
     });

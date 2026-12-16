@@ -7,10 +7,12 @@ import type { Logger } from "winston";
 import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
+import type { MessageBroker } from "../types/broker.js";
 
 export class OrderController {
     constructor(
         private readonly logger: Logger,
+        private readonly broker: Pick<MessageBroker, "sendMessage">,
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
 
@@ -27,6 +29,16 @@ export class OrderController {
         });
 
         return res.json({ totalPrice });
+    };
+
+    private publishCacheUpdate = async (topic: string, message: unknown, resourceId: string) => {
+        try {
+            await this.broker.sendMessage(topic, JSON.stringify(message));
+            this.logger.info("Published cache update to Kafka", { topic, resourceId });
+        } catch (error) {
+            this.logger.error("Failed to publish cache update to Kafka", { topic, resourceId, error });
+            throw createHttpError(503, `Unable to publish pricing update for ${resourceId}`);
+        }
     };
 
     private calculateTotal = async (cart: CartItem[]) => {
@@ -134,6 +146,8 @@ export class OrderController {
             throw createHttpError(503, `Unable to retrieve pricing for product ${productId}`);
         }
 
+        await this.publishCacheUpdate(config.get<string>("kafka.topic"), productMessage, productId);
+
         const cachedProduct = await productCacheModel.findOneAndUpdate(
             { productId },
             { $set: { priceConfiguration: productMessage.priceConfiguration } },
@@ -197,6 +211,8 @@ export class OrderController {
             });
             throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
         }
+
+        await this.publishCacheUpdate(config.get<string>("kafka.topic1"), toppingMessage, toppingId);
 
         const cachedTopping = await toppingCacheModel.findOneAndUpdate(
             { toppingId },

@@ -4,10 +4,12 @@ import { asyncWrapper } from '../utils.js';
 import { OrderController } from './orderController.js';
 import orderValidation from './orderValidation.js';
 import logger from '../config/logger.js';
+import { createMessageBroker } from '../common/factories/brokerFactory.js';
 
 const router = express.Router();
 
-const orderController = new OrderController(logger);
+const messageBroker = createMessageBroker();
+const orderController = new OrderController(logger, messageBroker);
 
 router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create))
 

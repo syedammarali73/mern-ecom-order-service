@@ -13,6 +13,7 @@ const startServer = async () => {
     await connectDB();
     broker = createMessageBroker();
     await broker.connectConsumer();
+    await broker.connectProducer();
     await broker.consumeMessage([config.get('kafka.topic'), config.get('kafka.topic1')], false)
 
     app
@@ -25,6 +26,7 @@ const startServer = async () => {
     logger.error("Error happened: ", err.message);
     if (broker) {
       await broker.disconnectConsumer();
+      await broker.disconnectProducer();
     }
     process.exit(1);
   }
