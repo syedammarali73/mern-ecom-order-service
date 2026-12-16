@@ -9,12 +9,9 @@ import { validateProductMessage } from "../productCache/productMessageValidation
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
 import type { MessageBroker } from "../types/broker.js";
 import couponModel from "../coupon/couponModel.js";
+import orderModel from "./orderModel.js";
+import { OrderStatus, PaymentStatus } from "./orderTypes.js";
 
-interface CreateOrderBody {
-    cart: CartItem[];
-    couponCode?: string;
-    tenantId: number;
-}
 
 export class OrderController {
     constructor(
@@ -24,7 +21,7 @@ export class OrderController {
     ) { }
 
     create = async (req: Request, res: ExpressResponse) => {
-        const { cart, couponCode, tenantId } = req.body as CreateOrderBody;
+        const { cart, couponCode, tenantId, paymentMode, customerId, comment, address } = req.body;
         this.logger.info("Calculating order total", {
             itemCount: cart.length,
         });
@@ -50,13 +47,24 @@ export class OrderController {
             finalAmount,
         });
 
-        return res.json({
-            subTotal,
-            discountAmount,
-            DELIVERY_CHARGES,
+        // todo: Problems...
+        // 1. Create an order
+        const newOrder = await orderModel.create({
+            cart,
+            address,
+            comment,
+            customerId,
+            tenantId,
+            discount: discountAmount,
+            deliveryCharges: DELIVERY_CHARGES,
             taxes,
-            totalPrice: finalAmount,
-        });
+            total: finalAmount,
+            paymentMode,
+            orderStatus: OrderStatus.PREPARING,
+            paymentStatus: PaymentStatus.PENDING,
+        })
+
+        return res.json({ newOrder: newOrder });
     };
 
     private getDiscountPercentage = async (couponCode: string, tenantId: number) => {

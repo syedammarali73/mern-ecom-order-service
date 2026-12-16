@@ -3,6 +3,7 @@ import type { Logger } from 'winston';
 import { jest } from '@jest/globals';
 import productCacheModel from '../../src/productCache/productCacheModel.js';
 import toppingCacheModel from '../../src/toppingCache/toppingCacheModel.js';
+import orderModel from '../../src/order/orderModel.js';
 import { OrderController } from '../../src/order/orderController.js';
 import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
 import type { MessageBroker } from '../../src/types/broker.js';
@@ -13,7 +14,7 @@ describe('OrderController', () => {
     });
 
     it('fetches and caches product pricing when it is missing from cache', async () => {
-        const productId = 'product-not-cached-yet';
+        const productId = '64b000000000000000000001';
         const logger = {
             info: jest.fn(),
             debug: jest.fn(),
@@ -26,12 +27,22 @@ describe('OrderController', () => {
             body: {
                 cart: [{
                     _id: productId,
+                    name: 'Pizza',
+                    image: 'pizza.png',
+                    tenantId: '1986',
+                    priceConfiguration: {
+                        Size: { priceType: 'base', availableOptions: { Medium: 500 } },
+                    },
                     qty: 2,
                     chosenConfiguration: {
                         priceConfiguration: { Size: 'Medium' },
                         selectedToppings: [],
                     },
                 }],
+                tenantId: 1986,
+                customerId: '64b000000000000000000002',
+                address: 'Mumbai',
+                paymentMode: 'card',
             },
         } as Request;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
@@ -44,8 +55,10 @@ describe('OrderController', () => {
                 }],
             ]),
         } as ProductPricingCache;
+        const savedOrder = { _id: '64b000000000000000000003' };
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [] as never);
+        jest.spyOn(orderModel, 'create').mockResolvedValue(savedOrder as never);
         const cacheUpsert = jest.spyOn(productCacheModel, 'findOneAndUpdate')
             .mockImplementation(() => Promise.resolve(cachedProduct) as never);
         const catalogFetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -78,7 +91,15 @@ describe('OrderController', () => {
                 Size: { priceType: 'base', availableOptions: { Medium: 500 } },
             },
         }));
-        expect(res.json).toHaveBeenCalledWith({ totalPrice: 1000 });
+        expect(orderModel.create).toHaveBeenCalledWith(expect.objectContaining({
+            customerId: '64b000000000000000000002',
+            tenantId: 1986,
+            total: 1280,
+            discount: 0,
+            taxes: 180,
+            deliveryCharges: 100,
+        }));
+        expect(res.json).toHaveBeenCalledWith({ newOrder: savedOrder });
         expect(logger.info).toHaveBeenCalledWith('Cached product pricing from catalog', { productId });
     });
 
@@ -124,8 +145,8 @@ describe('OrderController', () => {
     });
 
     it('fetches and caches topping pricing when it is missing from cache', async () => {
-        const productId = 'product-with-cached-pricing';
-        const toppingId = 'topping-not-cached-yet';
+        const productId = '64b000000000000000000004';
+        const toppingId = '64b000000000000000000005';
         const logger = {
             info: jest.fn(),
             debug: jest.fn(),
@@ -138,12 +159,22 @@ describe('OrderController', () => {
             body: {
                 cart: [{
                     _id: productId,
+                    name: 'Pizza',
+                    image: 'pizza.png',
+                    tenantId: '1986',
+                    priceConfiguration: {
+                        Size: { priceType: 'base', availableOptions: { Medium: 500 } },
+                    },
                     qty: 1,
                     chosenConfiguration: {
                         priceConfiguration: { Size: 'Medium' },
                         selectedToppings: [{ _id: toppingId }],
                     },
                 }],
+                tenantId: 1986,
+                customerId: '64b000000000000000000006',
+                address: 'Mumbai',
+                paymentMode: 'card',
             },
         } as Request;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
@@ -161,9 +192,11 @@ describe('OrderController', () => {
             price: 50,
             tenantId: '1986',
         } as ToppingPricingCache;
+        const savedOrder = { _id: '64b000000000000000000007' };
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [cachedProduct] as never);
         jest.spyOn(toppingCacheModel, 'find').mockImplementation(() => [] as never);
+        jest.spyOn(orderModel, 'create').mockResolvedValue(savedOrder as never);
         const cacheUpsert = jest.spyOn(toppingCacheModel, 'findOneAndUpdate')
             .mockImplementation(() => Promise.resolve(cachedTopping) as never);
         const catalogFetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -191,7 +224,15 @@ describe('OrderController', () => {
             price: 50,
             tenantId: '1986',
         }));
-        expect(res.json).toHaveBeenCalledWith({ totalPrice: 550 });
+        expect(orderModel.create).toHaveBeenCalledWith(expect.objectContaining({
+            customerId: '64b000000000000000000006',
+            tenantId: 1986,
+            total: 749,
+            discount: 0,
+            taxes: 99,
+            deliveryCharges: 100,
+        }));
+        expect(res.json).toHaveBeenCalledWith({ newOrder: savedOrder });
         expect(logger.info).toHaveBeenCalledWith('Cached topping pricing from catalog', { toppingId });
     });
 });

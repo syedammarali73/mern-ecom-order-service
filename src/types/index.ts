@@ -60,12 +60,23 @@ export interface ProductPriceConfiguration {
   };
 }
 
-export interface CartItem {
+export type Product = {
   _id: string;
+  name: string;
+  image: string;
+  description: string;
+  priceConfiguration: ProductPriceConfiguration;
+};
+
+export interface CartChosenConfiguration {
+  priceConfiguration: Record<string, string>;
+  selectedToppings: Array<{ _id: string }>;
+}
+
+export interface CartItem extends Pick<Product, "_id" | "name" | "image" | "priceConfiguration"> {
+  _id: string;
+  tenantId: string;
   qty: number;
-  chosenConfiguration: {
-    priceConfiguration: Record<string, string>;
-    selectedToppings: Array<{ _id: string }>;
-  };
+  chosenConfiguration: CartChosenConfiguration;
 }
 

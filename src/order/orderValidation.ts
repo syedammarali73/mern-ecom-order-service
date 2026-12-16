@@ -1,10 +1,35 @@
 import type { RequestHandler } from "express";
 import createHttpError from "http-errors";
 import mongoose from "mongoose";
-import type { CartItem } from "../types/index.js";
+import type { CartItem, ProductPriceConfiguration } from "../types/index.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
+
+const validateProductPriceConfiguration = (value: unknown, itemIndex: number): ProductPriceConfiguration => {
+    if (!isRecord(value) || Object.keys(value).length === 0) {
+        throw createHttpError(400, `Cart item ${itemIndex} must include product price configuration`);
+    }
+
+    const configuration: ProductPriceConfiguration = {};
+    for (const [name, rawConfiguration] of Object.entries(value)) {
+        if (!isRecord(rawConfiguration)
+            || (rawConfiguration.priceType !== "base" && rawConfiguration.priceType !== "additional")
+            || !isRecord(rawConfiguration.availableOptions)
+            || Object.values(rawConfiguration.availableOptions).some(
+                (price) => typeof price !== "number" || !Number.isFinite(price),
+            )) {
+            throw createHttpError(400, `Cart item ${itemIndex} has invalid product price configuration`);
+        }
+
+        configuration[name] = {
+            priceType: rawConfiguration.priceType,
+            availableOptions: rawConfiguration.availableOptions as Record<string, number>,
+        };
+    }
+
+    return configuration;
+};
 
 const validateCart = (value: unknown): CartItem[] => {
     if (!Array.isArray(value) || value.length === 0) {
@@ -15,6 +40,20 @@ const validateCart = (value: unknown): CartItem[] => {
         if (!isRecord(rawItem) || typeof rawItem._id !== "string" || !mongoose.isValidObjectId(rawItem._id)) {
             throw createHttpError(400, `Cart item ${itemIndex} must include a product id`);
         }
+
+        if (typeof rawItem.name !== "string" || !rawItem.name.trim()) {
+            throw createHttpError(400, `Cart item ${itemIndex} must include a product name`);
+        }
+
+        if (typeof rawItem.image !== "string" || !rawItem.image.trim()) {
+            throw createHttpError(400, `Cart item ${itemIndex} must include a product image`);
+        }
+
+        if (typeof rawItem.tenantId !== "string" || !rawItem.tenantId.trim()) {
+            throw createHttpError(400, `Cart item ${itemIndex} must include a tenant id`);
+        }
+
+        const priceConfiguration = validateProductPriceConfiguration(rawItem.priceConfiguration, itemIndex);
 
         if (typeof rawItem.qty !== "number" || !Number.isSafeInteger(rawItem.qty) || rawItem.qty < 1) {
             throw createHttpError(400, `Cart item ${itemIndex} quantity must be a positive integer`);
@@ -45,6 +84,10 @@ const validateCart = (value: unknown): CartItem[] => {
 
         return {
             _id: rawItem._id,
+            name: rawItem.name.trim(),
+            image: rawItem.image.trim(),
+            tenantId: rawItem.tenantId.trim(),
+            priceConfiguration,
             qty: rawItem.qty,
             chosenConfiguration: {
                 priceConfiguration: selectedOptions,
