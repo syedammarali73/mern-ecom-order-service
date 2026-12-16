@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import createHttpError from "http-errors";
+import mongoose from "mongoose";
 import type { CartItem } from "../types/index.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -11,7 +12,7 @@ const validateCart = (value: unknown): CartItem[] => {
     }
 
     return value.map((rawItem, itemIndex) => {
-        if (!isRecord(rawItem) || typeof rawItem._id !== "string" || !rawItem._id.trim()) {
+        if (!isRecord(rawItem) || typeof rawItem._id !== "string" || !mongoose.isValidObjectId(rawItem._id)) {
             throw createHttpError(400, `Cart item ${itemIndex} must include a product id`);
         }
 
@@ -36,7 +37,7 @@ const validateCart = (value: unknown): CartItem[] => {
         }
 
         const selectedToppings = chosenConfiguration.selectedToppings.map((topping, toppingIndex) => {
-            if (!isRecord(topping) || typeof topping._id !== "string" || !topping._id.trim()) {
+            if (!isRecord(topping) || typeof topping._id !== "string" || !mongoose.isValidObjectId(topping._id)) {
                 throw createHttpError(400, `Cart item ${itemIndex} topping ${toppingIndex} must include a topping id`);
             }
             return { _id: topping._id };
@@ -53,12 +54,59 @@ const validateCart = (value: unknown): CartItem[] => {
     });
 };
 
+const validateOrderFields = (body: Record<string, unknown>) => {
+    const tenantIdValue = body.tenantId;
+    const tenantId = typeof tenantIdValue === "number"
+        ? tenantIdValue
+        : typeof tenantIdValue === "string" && /^\d+$/.test(tenantIdValue.trim())
+            ? Number(tenantIdValue.trim())
+            : NaN;
+    if (!Number.isSafeInteger(tenantId) || tenantId < 1) {
+        throw createHttpError(400, "tenantId must be a positive integer");
+    }
+
+    const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
+    if (!customerId || !mongoose.isValidObjectId(customerId)) {
+        throw createHttpError(400, "Invalid customer id");
+    }
+
+    if (typeof body.address !== "string" || !body.address.trim()) {
+        throw createHttpError(400, "Address is required");
+    }
+
+    if (body.comment !== undefined && (typeof body.comment !== "string" || body.comment.length > 500)) {
+        throw createHttpError(400, "Comment must be a string of at most 500 characters");
+    }
+
+    if (typeof body.paymentMode !== "string" || !["card", "cash"].includes(body.paymentMode.trim().toLowerCase())) {
+        throw createHttpError(400, "Payment mode must be card or cash");
+    }
+
+    if (body.couponCode !== undefined && (
+        typeof body.couponCode !== "string"
+        || !body.couponCode.trim()
+        || body.couponCode.trim().length > 100
+    )) {
+        throw createHttpError(400, "Coupon code must be a non-empty string of at most 100 characters");
+    }
+
+    body.tenantId = tenantId;
+    body.customerId = customerId;
+    body.address = body.address.trim();
+    body.comment = typeof body.comment === "string" ? body.comment.trim() : "";
+    body.paymentMode = (body.paymentMode as string).trim().toLowerCase();
+    body.couponCode = typeof body.couponCode === "string" ? body.couponCode.trim() : undefined;
+};
+
 const orderValidation: RequestHandler = (req, res, next) => {
     try {
         if (!isRecord(req.body)) {
             throw createHttpError(400, "Request body must be an object");
         }
+
+        validateOrderFields(req.body);
         req.body.cart = validateCart(req.body.cart);
+
         return next();
     } catch (error) {
         return next(error);

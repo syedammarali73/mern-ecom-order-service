@@ -8,6 +8,13 @@ import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
 import type { MessageBroker } from "../types/broker.js";
+import couponModel from "../coupon/couponModel.js";
+
+interface CreateOrderBody {
+    cart: CartItem[];
+    couponCode?: string;
+    tenantId: number;
+}
 
 export class OrderController {
     constructor(
@@ -17,18 +24,48 @@ export class OrderController {
     ) { }
 
     create = async (req: Request, res: ExpressResponse) => {
-        const cart = req.body.cart as CartItem[];
+        const { cart, couponCode, tenantId } = req.body as CreateOrderBody;
         this.logger.info("Calculating order total", {
             itemCount: cart.length,
         });
 
-        const totalPrice = await this.calculateTotal(cart);
-        this.logger.info("Order total calculated successfully", {
+        const subTotal = await this.calculateTotal(cart);
+        const normalizedCouponCode = couponCode?.trim() ?? "";
+        const discountPercentage = normalizedCouponCode
+            ? await this.getDiscountPercentage(normalizedCouponCode, tenantId)
+            : 0;
+
+        const DELIVERY_CHARGES = 100;
+        const discountAmount = Math.round((subTotal * discountPercentage) / 100);
+        const taxableAmount = subTotal - discountAmount;
+        const taxes = Math.round((taxableAmount * 18) / 100);
+        const finalAmount = taxableAmount + taxes + DELIVERY_CHARGES;
+
+        this.logger.info("Order amount breakdown calculated", {
             itemCount: cart.length,
-            totalPrice,
+            subTotal,
+            discountAmount,
+            DELIVERY_CHARGES,
+            taxes,
+            finalAmount,
         });
 
-        return res.json({ totalPrice });
+        return res.json({
+            subTotal,
+            discountAmount,
+            DELIVERY_CHARGES,
+            taxes,
+            totalPrice: finalAmount,
+        });
+    };
+
+    private getDiscountPercentage = async (couponCode: string, tenantId: number) => {
+        const coupon = await couponModel.findOne({ code: couponCode, tenant: tenantId });
+        if (!coupon || new Date() > new Date(coupon.validUpto)) {
+            return 0;
+        }
+
+        return coupon.discount;
     };
 
     private publishCacheUpdate = async (topic: string, message: unknown, resourceId: string) => {
