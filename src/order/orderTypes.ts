@@ -22,6 +22,7 @@ export enum PaymentStatus {
 }
 
 export interface Order {
+    idempotencyKey: string;
     cart: CartItem[];
     customerId: mongoose.Types.ObjectId;
     total: number;

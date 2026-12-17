@@ -44,6 +44,10 @@ const cartSchema = new mongoose.Schema<CartItem>({
 })
 
 const orderSchema = new mongoose.Schema<Order>({
+    idempotencyKey: {
+        type: String,
+        required: true,
+    },
     cart: {
         type: [cartSchema],
         required: true
@@ -100,4 +104,6 @@ const orderSchema = new mongoose.Schema<Order>({
     }
 }, { timestamps: true })
 
+
+orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 export default mongoose.model("Order", orderSchema);

@@ -4,6 +4,8 @@ import { jest } from '@jest/globals';
 import productCacheModel from '../../src/productCache/productCacheModel.js';
 import toppingCacheModel from '../../src/toppingCache/toppingCacheModel.js';
 import orderModel from '../../src/order/orderModel.js';
+import idempotencyModel from '../../src/idempotency/idempotencyModel.js';
+import mongoose from 'mongoose';
 import { OrderController } from '../../src/order/orderController.js';
 import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
 import type { MessageBroker } from '../../src/types/broker.js';
@@ -13,6 +15,19 @@ describe('OrderController', () => {
         jest.restoreAllMocks();
     });
 
+    const mockOrderPersistence = (savedOrder: unknown) => {
+        jest.spyOn(idempotencyModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
+        jest.spyOn(orderModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
+        jest.spyOn(orderModel, 'create').mockResolvedValue([savedOrder] as never);
+        jest.spyOn(idempotencyModel, 'create').mockResolvedValue([{}] as never);
+        jest.spyOn(mongoose, 'startSession').mockResolvedValue({
+            startTransaction: jest.fn(async () => {}),
+            commitTransaction: jest.fn(async () => {}),
+            abortTransaction: jest.fn(async () => {}),
+            endSession: jest.fn(async () => {}),
+        } as never);
+    };
+
     it('fetches and caches product pricing when it is missing from cache', async () => {
         const productId = '64b000000000000000000001';
         const logger = {
@@ -21,7 +36,7 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const broker = { sendMessage: jest.fn(async () => {}) };
+        const broker = { sendMessage: jest.fn(async () => { }) };
         const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
@@ -44,7 +59,8 @@ describe('OrderController', () => {
                 address: 'Mumbai',
                 paymentMode: 'card',
             },
-        } as Request;
+            headers: { "idempotency-key": "test-key" },
+        } as unknown as Request;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
         const cachedProduct = {
             productId,
@@ -58,7 +74,7 @@ describe('OrderController', () => {
         const savedOrder = { _id: '64b000000000000000000003' };
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [] as never);
-        jest.spyOn(orderModel, 'create').mockResolvedValue(savedOrder as never);
+        mockOrderPersistence(savedOrder);
         const cacheUpsert = jest.spyOn(productCacheModel, 'findOneAndUpdate')
             .mockImplementation(() => Promise.resolve(cachedProduct) as never);
         const catalogFetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -75,7 +91,7 @@ describe('OrderController', () => {
             }),
         } as unknown as Response);
 
-        await controller.create(req, res);
+        await controller.create(req, res, jest.fn());
 
         expect(catalogFetch).toHaveBeenCalledWith(
             `http://catalog.test/products/${productId}/pricing`,
@@ -91,15 +107,15 @@ describe('OrderController', () => {
                 Size: { priceType: 'base', availableOptions: { Medium: 500 } },
             },
         }));
-        expect(orderModel.create).toHaveBeenCalledWith(expect.objectContaining({
+        expect(orderModel.create).toHaveBeenCalledWith([expect.objectContaining({
             customerId: '64b000000000000000000002',
             tenantId: 1986,
             total: 1280,
             discount: 0,
             taxes: 180,
             deliveryCharges: 100,
-        }));
-        expect(res.json).toHaveBeenCalledWith({ newOrder: savedOrder });
+        })], { session: expect.anything() });
+        expect(res.json).toHaveBeenCalledWith({ newOrder: [savedOrder] });
         expect(logger.info).toHaveBeenCalledWith('Cached product pricing from catalog', { productId });
     });
 
@@ -111,7 +127,7 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const broker = { sendMessage: jest.fn(async () => {}) };
+        const broker = { sendMessage: jest.fn(async () => { }) };
         const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
@@ -124,7 +140,8 @@ describe('OrderController', () => {
                     },
                 }],
             },
-        } as Request;
+            headers: { 'idempotency-key': 'test-key' },
+        } as unknown as Request;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [] as never);
@@ -133,7 +150,7 @@ describe('OrderController', () => {
             status: 404,
         } as unknown as Response);
 
-        await expect(controller.create(req, res)).rejects.toMatchObject({
+        await expect(controller.create(req, res, jest.fn())).rejects.toMatchObject({
             status: 503,
             message: `Pricing is unavailable for product ${productId}`,
         });
@@ -153,7 +170,7 @@ describe('OrderController', () => {
             warn: jest.fn(),
             error: jest.fn(),
         } as unknown as Logger;
-        const broker = { sendMessage: jest.fn(async () => {}) };
+        const broker = { sendMessage: jest.fn(async () => { }) };
         const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
         const req = {
             body: {
@@ -176,7 +193,8 @@ describe('OrderController', () => {
                 address: 'Mumbai',
                 paymentMode: 'card',
             },
-        } as Request;
+            headers: { 'idempotency-key': 'test-key' },
+        } as unknown as Request;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
         const cachedProduct = {
             productId,
@@ -196,7 +214,7 @@ describe('OrderController', () => {
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [cachedProduct] as never);
         jest.spyOn(toppingCacheModel, 'find').mockImplementation(() => [] as never);
-        jest.spyOn(orderModel, 'create').mockResolvedValue(savedOrder as never);
+        mockOrderPersistence(savedOrder);
         const cacheUpsert = jest.spyOn(toppingCacheModel, 'findOneAndUpdate')
             .mockImplementation(() => Promise.resolve(cachedTopping) as never);
         const catalogFetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -209,7 +227,7 @@ describe('OrderController', () => {
             }),
         } as unknown as Response);
 
-        await controller.create(req, res);
+        await controller.create(req, res, jest.fn());
 
         expect(catalogFetch).toHaveBeenCalledWith(
             `http://catalog.test/toppings/${toppingId}`,
@@ -224,15 +242,15 @@ describe('OrderController', () => {
             price: 50,
             tenantId: '1986',
         }));
-        expect(orderModel.create).toHaveBeenCalledWith(expect.objectContaining({
+        expect(orderModel.create).toHaveBeenCalledWith([expect.objectContaining({
             customerId: '64b000000000000000000006',
             tenantId: 1986,
             total: 749,
             discount: 0,
             taxes: 99,
             deliveryCharges: 100,
-        }));
-        expect(res.json).toHaveBeenCalledWith({ newOrder: savedOrder });
+        })], { session: expect.anything() });
+        expect(res.json).toHaveBeenCalledWith({ newOrder: [savedOrder] });
         expect(logger.info).toHaveBeenCalledWith('Cached topping pricing from catalog', { toppingId });
     });
 });

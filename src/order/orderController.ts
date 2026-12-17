@@ -1,4 +1,4 @@
-import type { Request, Response as ExpressResponse } from "express";
+import type { Request, Response as ExpressResponse, NextFunction } from "express";
 import createHttpError from "http-errors";
 import type { CartItem, ProductPricingCache, ToppingPricingCache } from "../types/index.js";
 import productCacheModel from "../productCache/productCacheModel.js";
@@ -11,6 +11,8 @@ import type { MessageBroker } from "../types/broker.js";
 import couponModel from "../coupon/couponModel.js";
 import orderModel from "./orderModel.js";
 import { OrderStatus, PaymentStatus } from "./orderTypes.js";
+import idempotencyModel from "../idempotency/idempotencyModel.js";
+import mongoose from "mongoose";
 
 
 export class OrderController {
@@ -20,7 +22,7 @@ export class OrderController {
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
 
-    create = async (req: Request, res: ExpressResponse) => {
+    create = async (req: Request, res: ExpressResponse, next: NextFunction) => {
         const { cart, couponCode, tenantId, paymentMode, customerId, comment, address } = req.body;
         this.logger.info("Calculating order total", {
             itemCount: cart.length,
@@ -47,22 +49,61 @@ export class OrderController {
             finalAmount,
         });
 
-        // todo: Problems...
-        // 1. Create an order
-        const newOrder = await orderModel.create({
-            cart,
-            address,
-            comment,
-            customerId,
-            tenantId,
-            discount: discountAmount,
-            deliveryCharges: DELIVERY_CHARGES,
-            taxes,
-            total: finalAmount,
-            paymentMode,
-            orderStatus: OrderStatus.PREPARING,
-            paymentStatus: PaymentStatus.PENDING,
-        })
+        const requestIdempotencyKey = req.headers["idempotency-key"];
+        if (typeof requestIdempotencyKey !== "string" || !requestIdempotencyKey.trim()) {
+            return next(createHttpError(400, "Idempotency-Key header is required"));
+        }
+        const idempotencyKey = requestIdempotencyKey.trim();
+        const idempotency = await idempotencyModel.findOne({ key: idempotencyKey });
+        const existingOrder = idempotency
+            ? null
+            : await orderModel.findOne({ idempotencyKey });
+
+        let newOrder = idempotency
+            ? [idempotency.response]
+            : existingOrder
+                ? [existingOrder]
+                : [];
+
+        if (!idempotency) {
+            const session = await mongoose.startSession();
+            await session.startTransaction();
+
+            try {
+                // create an order
+                newOrder = await orderModel.create([{
+                    idempotencyKey,
+                    cart,
+                    address,
+                    comment,
+                    customerId,
+                    tenantId,
+                    discount: discountAmount,
+                    deliveryCharges: DELIVERY_CHARGES,
+                    taxes,
+                    total: finalAmount,
+                    paymentMode,
+                    orderStatus: OrderStatus.PREPARING,
+                    paymentStatus: PaymentStatus.PENDING,
+                }], { session });
+
+                await idempotencyModel.create([{ key: idempotencyKey, response: newOrder[0] }], { session });
+
+                // Commit Transaction
+                await session.commitTransaction();
+            } catch (err) {
+                // Abort Transaction
+                await session.abortTransaction();
+                await session.endSession();
+
+                const message = err instanceof Error ? err.message : "Failed to create order";
+                return next(createHttpError(500, message));
+            } finally {
+                await session.endSession();
+            }
+        }
+
+        // Payment processing...
 
         return res.json({ newOrder: newOrder });
     };
