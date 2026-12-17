@@ -11,8 +11,8 @@ const router = express.Router();
 
 const messageBroker = createMessageBroker();
 
-const orderService = new OrderService(logger);
-const orderController = new OrderController(logger, messageBroker, orderService);
+const orderService = new OrderService(logger, messageBroker);
+const orderController = new OrderController(logger, orderService);
 
 router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create))
 

@@ -5,12 +5,17 @@ import type { Logger } from "winston";
 import type { CartItem, ProductPricingCache, ToppingPricingCache } from "../types/index.js";
 import productCacheModel from "../productCache/productCacheModel.js";
 import toppingCacheModel from "../toppingCache/toppingCacheModel.js";
-
-type ProductPricingLoader = (productId: string) => Promise<ProductPricingCache | null>;
-type ToppingPricingLoader = (toppingId: string) => Promise<ToppingPricingCache | null>;
+import type { MessageBroker } from "../types/broker.js";
+import config from "config";
+import { validateProductMessage } from "../productCache/productMessageValidation.js";
+import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
 
 export class OrderService {
-    constructor(private readonly logger: Logger) { }
+    constructor(
+        private readonly logger: Logger,
+        private readonly broker: Pick<MessageBroker, "sendMessage">,
+        private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
+    ) { }
 
     getDiscountPercentage = async (couponCode: string | undefined, tenantId: number) => {
         const normalizedCouponCode = couponCode?.trim() ?? "";
@@ -38,11 +43,7 @@ export class OrderService {
         return { discount, deliveryCharges, taxes, total };
     }
 
-    calculateTotal = async (
-        cart: CartItem[],
-        fetchProductPricing: ProductPricingLoader,
-        fetchToppingPricing: ToppingPricingLoader,
-    ) => {
+    calculateTotal = async (cart: CartItem[]) => {
         const productIds = [...new Set(cart.map((item) => item._id))];
         const toppingIds = [...new Set(cart.flatMap((item) =>
             item.chosenConfiguration.selectedToppings.map((topping) => topping._id),
@@ -65,7 +66,7 @@ export class OrderService {
         );
         const missingProductIds = productIds.filter((productId) => !productsById.has(productId));
         await Promise.all(missingProductIds.map(async (productId) => {
-            const cachedProduct = await fetchProductPricing(productId);
+            const cachedProduct = await this.fetchAndCacheProductPricing(productId);
             if (!cachedProduct) {
                 this.logger.warn("Product was not found in catalog", { productId });
                 throw createHttpError(503, `Pricing is unavailable for product ${productId}`);
@@ -79,7 +80,7 @@ export class OrderService {
 
         const missingToppingIds = toppingIds.filter((toppingId) => !toppingsById.has(toppingId));
         await Promise.all(missingToppingIds.map(async (toppingId) => {
-            const cachedTopping = await fetchToppingPricing(toppingId);
+            const cachedTopping = await this.fetchAndCacheToppingPricing(toppingId);
             if (!cachedTopping) {
                 this.logger.warn("Topping was not found in catalog", { toppingId });
                 throw createHttpError(503, `Pricing is unavailable for topping ${toppingId}`);
@@ -139,5 +140,122 @@ export class OrderService {
         }, 0);
 
         return productPrice + toppingsPrice;
+    };
+
+    private publishCacheUpdate = async (topic: string, message: unknown, resourceId: string) => {
+        try {
+            await this.broker.sendMessage(topic, JSON.stringify(message));
+            this.logger.info("Published cache update to Kafka", { topic, resourceId });
+        } catch (error) {
+            this.logger.error("Failed to publish cache update to Kafka", { topic, resourceId, error });
+            throw createHttpError(503, `Unable to publish pricing update for ${resourceId}`);
+        }
+    };
+
+    private fetchAndCacheProductPricing = async (productId: string): Promise<ProductPricingCache | null> => {
+        this.logger.info("Fetching missing product pricing from catalog", { productId });
+
+        let response: Response;
+        try {
+            response = await fetch(`${this.catalogBaseUrl}/products/${encodeURIComponent(productId)}/pricing`);
+        } catch (error) {
+            this.logger.error("Catalog pricing request failed", { productId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for product ${productId}`);
+        }
+
+        if (response.status === 404) return null;
+        if (!response.ok) {
+            this.logger.error("Catalog returned an unsuccessful pricing response", { productId, status: response.status });
+            throw createHttpError(503, `Unable to retrieve pricing for product ${productId}`);
+        }
+
+        let productMessage: ReturnType<typeof validateProductMessage>;
+        try {
+            productMessage = validateProductMessage(await response.json());
+        } catch (error) {
+            this.logger.error("Catalog returned an invalid product pricing response", { productId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for product ${productId}`);
+        }
+
+        if (productMessage.id !== productId) {
+            this.logger.error("Catalog returned pricing for a different product", {
+                requestedProductId: productId,
+                responseProductId: productMessage.id,
+            });
+            throw createHttpError(503, `Unable to retrieve pricing for product ${productId}`);
+        }
+
+        await this.publishCacheUpdate(config.get<string>("kafka.topic"), productMessage, productId);
+        const cachedProduct = await productCacheModel.findOneAndUpdate(
+            { productId },
+            { $set: { priceConfiguration: productMessage.priceConfiguration } },
+            { upsert: true, new: true, runValidators: true },
+        );
+
+        if (!cachedProduct) {
+            this.logger.error("Catalog pricing could not be persisted to cache", { productId });
+            throw createHttpError(503, `Unable to cache pricing for product ${productId}`);
+        }
+
+        this.logger.info("Cached product pricing from catalog", { productId });
+        return cachedProduct;
+    };
+
+    private fetchAndCacheToppingPricing = async (toppingId: string): Promise<ToppingPricingCache | null> => {
+        this.logger.info("Fetching missing topping pricing from catalog", { toppingId });
+
+        let response: Response;
+        try {
+            response = await fetch(`${this.catalogBaseUrl}/toppings/${encodeURIComponent(toppingId)}`);
+        } catch (error) {
+            this.logger.error("Catalog topping request failed", { toppingId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        if (response.status === 404) return null;
+        if (!response.ok) {
+            this.logger.error("Catalog returned an unsuccessful topping response", { toppingId, status: response.status });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        let toppingMessage: ReturnType<typeof validateToppingMessage>;
+        try {
+            const payload: unknown = await response.json();
+            if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+                throw new Error("Topping response must be an object");
+            }
+            const topping = payload as Record<string, unknown>;
+            toppingMessage = validateToppingMessage({
+                id: topping._id,
+                price: topping.price,
+                tenantId: topping.tenantId,
+            });
+        } catch (error) {
+            this.logger.error("Catalog returned an invalid topping pricing response", { toppingId, error });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        if (toppingMessage.id !== toppingId) {
+            this.logger.error("Catalog returned pricing for a different topping", {
+                requestedToppingId: toppingId,
+                responseToppingId: toppingMessage.id,
+            });
+            throw createHttpError(503, `Unable to retrieve pricing for topping ${toppingId}`);
+        }
+
+        await this.publishCacheUpdate(config.get<string>("kafka.topic1"), toppingMessage, toppingId);
+        const cachedTopping = await toppingCacheModel.findOneAndUpdate(
+            { toppingId },
+            { $set: { price: toppingMessage.price, tenantId: toppingMessage.tenantId } },
+            { upsert: true, new: true, runValidators: true },
+        );
+
+        if (!cachedTopping) {
+            this.logger.error("Catalog topping pricing could not be persisted to cache", { toppingId });
+            throw createHttpError(503, `Unable to cache pricing for topping ${toppingId}`);
+        }
+
+        this.logger.info("Cached topping pricing from catalog", { toppingId });
+        return cachedTopping;
     };
 }

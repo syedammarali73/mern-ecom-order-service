@@ -38,7 +38,8 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, orderService);
         const req = {
             body: {
                 cart: [{
@@ -129,7 +130,8 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, orderService);
         const req = {
             body: {
                 cart: [{
@@ -172,7 +174,8 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, orderService);
         const req = {
             body: {
                 cart: [{
