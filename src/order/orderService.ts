@@ -9,11 +9,13 @@ import type { MessageBroker } from "../types/broker.js";
 import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
+import type { OrderRepository, NewOrder } from "./orderRepository.js";
 
 export class OrderService {
     constructor(
         private readonly logger: Logger,
         private readonly broker: Pick<MessageBroker, "sendMessage">,
+        private readonly orderRepository: OrderRepository,
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
 
@@ -42,6 +44,27 @@ export class OrderService {
 
         return { discount, deliveryCharges, taxes, total };
     }
+
+    createIdempotentOrder = async (key: string, order: NewOrder): Promise<unknown[]> => {
+        const savedResponse = await this.orderRepository.findIdempotentResponse(key);
+        if (savedResponse !== null) return [savedResponse];
+
+        const existingOrder = await this.orderRepository.findOrderByIdempotencyKey(key);
+        if (existingOrder !== null) return [existingOrder];
+
+        try {
+            return [await this.orderRepository.createOrderWithIdempotency(key, order)];
+        } catch (err) {
+            // A concurrent request may have won the unique-key race.
+            const racedResponse = await this.orderRepository.findIdempotentResponse(key);
+            if (racedResponse !== null) return [racedResponse];
+
+            const racedOrder = await this.orderRepository.findOrderByIdempotencyKey(key);
+            if (racedOrder !== null) return [racedOrder];
+
+            throw err;
+        }
+    };
 
     calculateTotal = async (cart: CartItem[]) => {
         const productIds = [...new Set(cart.map((item) => item._id))];

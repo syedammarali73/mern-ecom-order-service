@@ -6,12 +6,13 @@ import orderValidation from './orderValidation.js';
 import logger from '../config/logger.js';
 import { createMessageBroker } from '../common/factories/brokerFactory.js';
 import { OrderService } from './orderService.js';
+import { MongooseOrderRepository } from './mongooseOrderRepository.js';
 
 const router = express.Router();
-
 const messageBroker = createMessageBroker();
 
-const orderService = new OrderService(logger, messageBroker);
+const orderRepository = new MongooseOrderRepository();
+const orderService = new OrderService(logger, messageBroker, orderRepository);
 const orderController = new OrderController(logger, orderService);
 
 router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create))
