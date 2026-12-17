@@ -1,5 +1,4 @@
 import type { NextFunction, Response } from "express";
-import customerModel from "./customerModel.js";
 import { validationResult } from "express-validator";
 import createHttpError from "http-errors";
 import type { AuthRequest } from "../types/index.js";
@@ -36,23 +35,17 @@ export class CustomerController {
 
     addresses = async (req: AuthRequest, res: Response) => {
         const { sub: userId } = req.auth;
+        const customerId = req.params.customerId;
 
-        const customer = await customerModel.findOneAndUpdate(
-            {
-                _id: req.params.customerId,
-                userId
-            },
-            {
-                $push: {
-                    addresses: {
-                        text: req.body.address,
-                        // todo: implement it later
-                        isDefault: false
-                    }
-                }
-            },
-            { new: true }
-        )
+        if (!customerId) {
+            return res.status(400).json({ message: "Customer ID is required." });
+        }
+
+        const customer = await this.customerService.addAddress(
+            userId,
+            customerId,
+            req.body.address,
+        );
 
         this.logger.info(`Address update successfully for the customer ${customer?._id}`)
         return res.json(customer);

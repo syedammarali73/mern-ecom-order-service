@@ -12,6 +12,22 @@ export class CustomerService {
         return customer;
     }
 
+    addAddress = async (userId: string, customerId: string, text: string) => {
+        return customerModel.findOneAndUpdate(
+            { _id: customerId, userId },
+            {
+                $push: {
+                    addresses: {
+                        text,
+                        // todo: implement it later
+                        isDefault: false,
+                    },
+                },
+            },
+            { new: true, runValidators: true },
+        );
+    }
+
     updateAddress = async (userId: string, customerId: string, addressId: string, text: string) => {
         return customerModel.findOneAndUpdate(
             { _id: customerId, userId, "addresses._id": addressId },
