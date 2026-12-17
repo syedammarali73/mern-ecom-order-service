@@ -27,8 +27,9 @@
     "jwks-rsa": "^3.1.0",
     "kafkajs": "^2.2.4",
     "mock-jwks": "^2.1.1",
-    "mongoose": "^8.3.4",
-    "uuid": "^9.0.1",
+    "mongoose": "^9.13.6",
+    "stripe": "^23.3.0",
+    "uuid": "^14.0.3",
     "winston": "^3.13.0"
   },
   "devDependencies": {
@@ -44,9 +45,9 @@
     "@types/supertest": "^7.2.1",
     "@types/uuid": "^10.0.0",
     "@types/winston": "^2.4.4",
-    "eslint": "^8.57.0",
+    "eslint": "^10.17.0",
     "globals": "^15.1.0",
-    "jest": "^30.5.2",
+    "jest": "^30.4.2",
     "nodemon": "^3.1.0",
     "prettier": "^3.2.5",
     "supertest": "^7.3.2",
@@ -54,6 +55,6 @@
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^5.4.5",
-    "typescript-eslint": "^7.8.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
