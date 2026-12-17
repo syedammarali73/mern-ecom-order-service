@@ -7,6 +7,7 @@ import orderModel from '../../src/order/orderModel.js';
 import idempotencyModel from '../../src/idempotency/idempotencyModel.js';
 import mongoose from 'mongoose';
 import { OrderController } from '../../src/order/orderController.js';
+import { OrderService } from '../../src/order/orderService.js';
 import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
 import type { MessageBroker } from '../../src/types/broker.js';
 
@@ -37,7 +38,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
@@ -128,7 +129,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
@@ -171,7 +172,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, 'http://catalog.test');
+        const controller = new OrderController(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new OrderService(logger), 'http://catalog.test');
         const req = {
             body: {
                 cart: [{
