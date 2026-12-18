@@ -24,7 +24,7 @@ export class CustomerService {
                     },
                 },
             },
-            { new: true, runValidators: true },
+            { returnDocument: "after", runValidators: true },
         );
     }
 
@@ -32,7 +32,7 @@ export class CustomerService {
         return customerModel.findOneAndUpdate(
             { _id: customerId, userId, "addresses._id": addressId },
             { $set: { "addresses.$.text": text } },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
     }
 
@@ -40,7 +40,7 @@ export class CustomerService {
         return customerModel.findOneAndUpdate(
             { _id: customerId, userId, "addresses._id": addressId },
             { $pull: { addresses: { _id: addressId } } },
-            { new: true }
+            { returnDocument: "after" }
         );
     }
 }
