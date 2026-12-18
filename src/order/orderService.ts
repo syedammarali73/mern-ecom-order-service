@@ -9,7 +9,7 @@ import type { MessageBroker } from "../types/broker.js";
 import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
-import type { OrderRepository, NewOrder } from "./orderRepository.js";
+import type { OrderRepository, NewOrder, OrderResult } from "./orderRepository.js";
 
 export class OrderService {
     constructor(
@@ -45,7 +45,7 @@ export class OrderService {
         return { discount, deliveryCharges, taxes, total };
     }
 
-    createIdempotentOrder = async (key: string, order: NewOrder): Promise<unknown[]> => {
+    createIdempotentOrder = async (key: string, order: NewOrder): Promise<[OrderResult]> => {
         const savedResponse = await this.orderRepository.findIdempotentResponse(key);
         if (savedResponse !== null) return [savedResponse];
 

@@ -1,9 +1,10 @@
 import type { Order } from "./orderTypes.js";
 
 export type NewOrder = Omit<Order, "idempotencyKey">;
+export type OrderResult = { _id: string; [key: string]: unknown };
 
 export interface OrderRepository {
-    findIdempotentResponse(key: string): Promise<unknown | null>;
-    findOrderByIdempotencyKey(key: string): Promise<unknown | null>;
-    createOrderWithIdempotency(key: string, order: NewOrder): Promise<unknown>;
+    findIdempotentResponse(key: string): Promise<OrderResult | null>;
+    findOrderByIdempotencyKey(key: string): Promise<OrderResult | null>;
+    createOrderWithIdempotency(key: string, order: NewOrder): Promise<OrderResult>;
 }

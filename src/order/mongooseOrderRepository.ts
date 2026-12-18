@@ -1,19 +1,32 @@
 import mongoose from "mongoose";
 import orderModel from "./orderModel.js";
 import idempotencyModel from "../idempotency/idempotencyModel.js";
-import type { NewOrder, OrderRepository } from "./orderRepository.js";
+import type { NewOrder, OrderRepository, OrderResult } from "./orderRepository.js";
+
+const toOrderResult = (value: unknown): OrderResult => {
+    if (typeof value !== "object" || value === null || !("_id" in value) || value._id == null) {
+        throw new Error("Stored order is missing its ID");
+    }
+
+    const data = "toJSON" in value && typeof value.toJSON === "function"
+        ? value.toJSON() as Record<string, unknown>
+        : value as Record<string, unknown>;
+
+    return { ...data, _id: String(value._id) };
+};
 
 export class MongooseOrderRepository implements OrderRepository {
-    async findIdempotentResponse(key: string): Promise<unknown | null> {
+    async findIdempotentResponse(key: string): Promise<OrderResult | null> {
         const record = await idempotencyModel.findOne({ key });
-        return record?.response ?? null;
+        return record?.response == null ? null : toOrderResult(record.response);
     }
 
-    async findOrderByIdempotencyKey(key: string): Promise<unknown | null> {
-        return orderModel.findOne({ idempotencyKey: key });
+    async findOrderByIdempotencyKey(key: string): Promise<OrderResult | null> {
+        const order = await orderModel.findOne({ idempotencyKey: key });
+        return order ? toOrderResult(order) : null;
     }
 
-    async createOrderWithIdempotency(key: string, order: NewOrder): Promise<unknown> {
+    async createOrderWithIdempotency(key: string, order: NewOrder): Promise<OrderResult> {
         const session = await mongoose.startSession();
 
         try {
@@ -27,9 +40,10 @@ export class MongooseOrderRepository implements OrderRepository {
                 throw new Error("Order creation returned no document");
             }
 
+            const result = toOrderResult(createdOrder);
             await idempotencyModel.create([{ key, response: createdOrder }], { session });
             await session.commitTransaction();
-            return createdOrder;
+            return result;
         } catch (error) {
             await session.abortTransaction();
             throw error;
