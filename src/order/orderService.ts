@@ -212,7 +212,7 @@ export class OrderService {
         const cachedProduct = await productCacheModel.findOneAndUpdate(
             { productId },
             { $set: { priceConfiguration: productMessage.priceConfiguration } },
-            { upsert: true, new: true, runValidators: true },
+            { upsert: true, returnDocument: "after", runValidators: true },
         );
 
         if (!cachedProduct) {
@@ -270,7 +270,7 @@ export class OrderService {
         const cachedTopping = await toppingCacheModel.findOneAndUpdate(
             { toppingId },
             { $set: { price: toppingMessage.price, tenantId: toppingMessage.tenantId } },
-            { upsert: true, new: true, runValidators: true },
+            { upsert: true, returnDocument: "after", runValidators: true },
         );
 
         if (!cachedTopping) {

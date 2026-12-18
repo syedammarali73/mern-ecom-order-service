@@ -7,14 +7,17 @@ import logger from '../config/logger.js';
 import { createMessageBroker } from '../common/factories/brokerFactory.js';
 import { OrderService } from './orderService.js';
 import { MongooseOrderRepository } from './mongooseOrderRepository.js';
+import { StripeGateWay } from '../payment/stripe.js';
 
 const router = express.Router();
 const messageBroker = createMessageBroker();
 
 const orderRepository = new MongooseOrderRepository();
 const orderService = new OrderService(logger, messageBroker, orderRepository);
-const orderController = new OrderController(logger, orderService);
+const paymentGW = new StripeGateWay();
 
-router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create))
+const orderController = new OrderController(logger, orderService, paymentGW);
+
+router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create));
 
 export default router;

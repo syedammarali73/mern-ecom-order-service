@@ -17,6 +17,12 @@ describe('OrderController', () => {
         jest.restoreAllMocks();
     });
 
+    const paymentSession = { id: 'session-1', paymentUrl: 'https://checkout.test/session-1', paymentStatus: 'unpaid' as const };
+    const mockPaymentGateway = () => ({
+        createSession: jest.fn(async () => paymentSession),
+        getSession: jest.fn(async () => ({ id: 'session-1', metadata: { orderId: 'order-1' }, paymentStatus: 'unpaid' as const })),
+    });
+
     const mockOrderPersistence = (savedOrder: unknown) => {
         jest.spyOn(idempotencyModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
         jest.spyOn(orderModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
@@ -40,7 +46,8 @@ describe('OrderController', () => {
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
-        const controller = new OrderController(logger, orderService);
+        const paymentGW = mockPaymentGateway();
+        const controller = new OrderController(logger, orderService, paymentGW);
         const req = {
             body: {
                 cart: [{
@@ -102,7 +109,7 @@ describe('OrderController', () => {
         expect(cacheUpsert).toHaveBeenCalledWith(
             { productId },
             { $set: { priceConfiguration: { Size: { priceType: 'base', availableOptions: { Medium: 500 } } } } },
-            { upsert: true, new: true, runValidators: true },
+            { upsert: true, returnDocument: "after", runValidators: true },
         );
         expect(broker.sendMessage).toHaveBeenCalledWith('product', JSON.stringify({
             id: productId,
@@ -118,7 +125,10 @@ describe('OrderController', () => {
             taxes: 180,
             deliveryCharges: 100,
         })], { session: expect.anything() });
-        expect(res.json).toHaveBeenCalledWith({ newOrder: [savedOrder] });
+        expect(paymentGW.createSession).toHaveBeenCalledWith({
+            amount: 1280, orderId: savedOrder._id, tenantId: '1986', currency: 'inr', idempotencyKey: 'test-key',
+        });
+        expect(res.json).toHaveBeenCalledWith({ paymentUrl: paymentSession.paymentUrl });
         expect(logger.info).toHaveBeenCalledWith('Cached product pricing from catalog', { productId });
     });
 
@@ -132,7 +142,7 @@ describe('OrderController', () => {
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
-        const controller = new OrderController(logger, orderService);
+        const controller = new OrderController(logger, orderService, mockPaymentGateway());
         const req = {
             body: {
                 cart: [{
@@ -176,7 +186,8 @@ describe('OrderController', () => {
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
-        const controller = new OrderController(logger, orderService);
+        const paymentGW = mockPaymentGateway();
+        const controller = new OrderController(logger, orderService, paymentGW);
         const req = {
             body: {
                 cart: [{
@@ -240,7 +251,7 @@ describe('OrderController', () => {
         expect(cacheUpsert).toHaveBeenCalledWith(
             { toppingId },
             { $set: { price: 50, tenantId: '1986' } },
-            { upsert: true, new: true, runValidators: true },
+            { upsert: true, returnDocument: "after", runValidators: true },
         );
         expect(broker.sendMessage).toHaveBeenCalledWith('topping', JSON.stringify({
             id: toppingId,
@@ -255,7 +266,10 @@ describe('OrderController', () => {
             taxes: 99,
             deliveryCharges: 100,
         })], { session: expect.anything() });
-        expect(res.json).toHaveBeenCalledWith({ newOrder: [savedOrder] });
+        expect(paymentGW.createSession).toHaveBeenCalledWith({
+            amount: 749, orderId: savedOrder._id, tenantId: '1986', currency: 'inr', idempotencyKey: 'test-key',
+        });
+        expect(res.json).toHaveBeenCalledWith({ paymentUrl: paymentSession.paymentUrl });
         expect(logger.info).toHaveBeenCalledWith('Cached topping pricing from catalog', { toppingId });
     });
 });

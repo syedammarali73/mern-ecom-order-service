@@ -1,13 +1,15 @@
 import type { Request, Response as ExpressResponse, NextFunction } from "express";
 import createHttpError from "http-errors";
 import type { Logger } from "winston";
-import { OrderStatus, PaymentStatus } from "./orderTypes.js";
+import { OrderStatus, PaymentMode, PaymentStatus } from "./orderTypes.js";
 import type { OrderService } from "./orderService.js";
+import type { PaymentGateWay } from "../payment/paymentTypes.js";
 
 export class OrderController {
     constructor(
         private readonly logger: Logger,
         private readonly orderService: OrderService,
+        private readonly paymentGW: PaymentGateWay
     ) { }
 
     create = async (req: Request, res: ExpressResponse, next: NextFunction) => {
@@ -37,6 +39,7 @@ export class OrderController {
             return next(createHttpError(400, "Idempotency-Key header is required"));
         }
         const idempotencyKey = requestIdempotencyKey.trim();
+
         const newOrder = await this.orderService.createIdempotentOrder(idempotencyKey, {
             cart,
             address,
@@ -53,6 +56,18 @@ export class OrderController {
         });
 
         // Payment processing...
-        return res.json({ newOrder });
+        if (paymentMode === PaymentMode.CARD) {
+            const session = await this.paymentGW.createSession({
+                amount: total,
+                orderId: newOrder[0]._id,
+                tenantId: String(tenantId),
+                currency: 'inr',
+                idempotencyKey: idempotencyKey
+            });
+            // todo: update order document --> paymentId --> sessionId
+            return res.json({ paymentUrl: session.paymentUrl });
+        }
+        // CASH Payment
+        return res.json({ paymentUrl: null });
     };
 }
