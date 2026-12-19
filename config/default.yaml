@@ -11,3 +11,4 @@ kafka:
   broker: localhost:9092
   topic: product
   topic1: topping
+  topic2: order

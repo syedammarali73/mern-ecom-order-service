@@ -26,12 +26,20 @@ export class KafkaBroker implements MessageBroker {
         await this.consumer.disconnect();
     };
 
+    /**
+     * Connect the producer
+     */
     async connectProducer() {
         await this.producer.connect();
     };
 
+    /**
+    * Disconnect the producer
+    */
     async disconnectProducer() {
-        await this.producer.disconnect();
+        if (this.producer) {
+            await this.producer.disconnect();
+        }
     };
 
     async sendMessage(topic: string, message: string) {

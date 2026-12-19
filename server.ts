@@ -14,7 +14,7 @@ const startServer = async () => {
     broker = createMessageBroker();
     await broker.connectConsumer();
     await broker.connectProducer();
-    await broker.consumeMessage([config.get('kafka.topic'), config.get('kafka.topic1')], false)
+    await broker.consumeMessage([config.get('kafka.topic'), config.get('kafka.topic1'), config.get('kafka.topic2')], false)
 
     app
       .listen(PORT, () => console.log(`Listening on port ${PORT}`))

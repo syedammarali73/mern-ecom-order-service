@@ -47,7 +47,7 @@ describe('OrderController', () => {
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
-        const controller = new OrderController(logger, orderService, paymentGW);
+        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
         const req = {
             body: {
                 cart: [{
@@ -142,7 +142,7 @@ describe('OrderController', () => {
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
-        const controller = new OrderController(logger, orderService, mockPaymentGateway());
+        const controller = new OrderController(logger, orderService, mockPaymentGateway(), broker as unknown as MessageBroker);
         const req = {
             body: {
                 cart: [{
@@ -187,7 +187,7 @@ describe('OrderController', () => {
         const broker = { sendMessage: jest.fn(async () => { }) };
         const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
-        const controller = new OrderController(logger, orderService, paymentGW);
+        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
         const req = {
             body: {
                 cart: [{

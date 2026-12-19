@@ -16,7 +16,7 @@ const orderRepository = new MongooseOrderRepository();
 const orderService = new OrderService(logger, messageBroker, orderRepository);
 const paymentGW = new StripeGateWay();
 
-const orderController = new OrderController(logger, orderService, paymentGW);
+const orderController = new OrderController(logger, orderService, paymentGW, messageBroker);
 
 router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create));
 

@@ -4,12 +4,15 @@ import type { Logger } from "winston";
 import { OrderStatus, PaymentMode, PaymentStatus } from "./orderTypes.js";
 import type { OrderService } from "./orderService.js";
 import type { PaymentGateWay } from "../payment/paymentTypes.js";
+import type { MessageBroker } from "../types/broker.js";
+import config from 'config';
 
 export class OrderController {
     constructor(
         private readonly logger: Logger,
         private readonly orderService: OrderService,
-        private readonly paymentGW: PaymentGateWay
+        private readonly paymentGW: PaymentGateWay,
+        private readonly broker: MessageBroker
     ) { }
 
     create = async (req: Request, res: ExpressResponse, next: NextFunction) => {
@@ -64,10 +67,16 @@ export class OrderController {
                 currency: 'inr',
                 idempotencyKey: idempotencyKey
             });
+
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(newOrder));
+
             // todo: update order document --> paymentId --> sessionId
             return res.json({ paymentUrl: session.paymentUrl });
         }
+
         // CASH Payment
+        await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(newOrder));
+
         return res.json({ paymentUrl: null });
     };
 }

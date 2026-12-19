@@ -3,9 +3,11 @@ import type { PaymentGateWay } from "./paymentTypes.js";
 import type { Logger } from "winston";
 import orderModel from "../order/orderModel.js";
 import { PaymentStatus } from "../order/orderTypes.js";
+import type { MessageBroker } from "../types/broker.js";
+import config from 'config';
 
 export class PaymentController {
-    constructor(private paymentGW: PaymentGateWay, private logger: Logger) { }
+    constructor(private paymentGW: PaymentGateWay, private logger: Logger, private broker: MessageBroker) { }
 
     handleWebhook = async (req: Request, res: Response) => {
         const webhookBody = req.body;
@@ -19,7 +21,6 @@ export class PaymentController {
 
         if (webhookBody.type === 'checkout.session.completed') {
             const verifiedSession = await this.paymentGW.getSession(webhookBody.data.object.id)
-            console.log(verifiedSession);
 
             const isPaymentSuccess = verifiedSession.paymentStatus === 'paid';
 
@@ -32,7 +33,8 @@ export class PaymentController {
                 { returnDocument: 'after' }
             )
 
-            // todo: send update to kafka broker
+            // todo: prevention for broker message fail
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(updatedOrder));
         }
 
         return res.json({ success: true });
