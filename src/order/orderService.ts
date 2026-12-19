@@ -19,6 +19,12 @@ export class OrderService {
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
 
+    setPaymentId = async (orderId: string, paymentId: string): Promise<OrderResult> => {
+        const order = await this.orderRepository.setPaymentId(orderId, paymentId);
+        if (!order) throw createHttpError(404, "Order not found");
+        return order;
+    };
+
     getDiscountPercentage = async (couponCode: string | undefined, tenantId: number) => {
         const normalizedCouponCode = couponCode?.trim() ?? "";
         if (!normalizedCouponCode) return 0;

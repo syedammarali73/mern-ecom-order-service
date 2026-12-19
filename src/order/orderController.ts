@@ -68,9 +68,8 @@ export class OrderController {
                 idempotencyKey: idempotencyKey
             });
 
-            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(newOrder));
-
-            // todo: update order document --> paymentId --> sessionId
+            const updatedOrder = await this.orderService.setPaymentId(newOrder[0]._id, session.id);
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify([updatedOrder]));
             return res.json({ paymentUrl: session.paymentUrl });
         }
 

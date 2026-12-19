@@ -7,4 +7,5 @@ export interface OrderRepository {
     findIdempotentResponse(key: string): Promise<OrderResult | null>;
     findOrderByIdempotencyKey(key: string): Promise<OrderResult | null>;
     createOrderWithIdempotency(key: string, order: NewOrder): Promise<OrderResult>;
+    setPaymentId(orderId: string, paymentId: string): Promise<OrderResult | null>;
 }

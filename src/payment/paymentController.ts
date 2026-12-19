@@ -28,6 +28,7 @@ export class PaymentController {
                 _id: verifiedSession.metadata.orderId
             },
                 {
+                    paymentId: verifiedSession.id,
                     paymentStatus: isPaymentSuccess ? PaymentStatus.PAID : PaymentStatus.FAILED
                 },
                 { returnDocument: 'after' }

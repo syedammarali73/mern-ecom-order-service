@@ -26,6 +26,9 @@ describe('OrderController', () => {
     const mockOrderPersistence = (savedOrder: unknown) => {
         jest.spyOn(idempotencyModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
         jest.spyOn(orderModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
+        jest.spyOn(orderModel, 'findByIdAndUpdate').mockImplementation((_id, update) =>
+            Promise.resolve({ ...savedOrder as object, paymentId: (update as { $set: { paymentId: string } }).$set.paymentId }) as never,
+        );
         jest.spyOn(orderModel, 'create').mockResolvedValue([savedOrder] as never);
         jest.spyOn(idempotencyModel, 'create').mockResolvedValue([{}] as never);
         jest.spyOn(mongoose, 'startSession').mockResolvedValue({
@@ -128,6 +131,11 @@ describe('OrderController', () => {
         expect(paymentGW.createSession).toHaveBeenCalledWith({
             amount: 1280, orderId: savedOrder._id, tenantId: '1986', currency: 'inr', idempotencyKey: 'test-key',
         });
+        expect(orderModel.findByIdAndUpdate).toHaveBeenCalledWith(
+            savedOrder._id,
+            { $set: { paymentId: paymentSession.id } },
+            { returnDocument: 'after', runValidators: true },
+        );
         expect(res.json).toHaveBeenCalledWith({ paymentUrl: paymentSession.paymentUrl });
         expect(logger.info).toHaveBeenCalledWith('Cached product pricing from catalog', { productId });
     });

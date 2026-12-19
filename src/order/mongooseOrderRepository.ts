@@ -16,6 +16,15 @@ const toOrderResult = (value: unknown): OrderResult => {
 };
 
 export class MongooseOrderRepository implements OrderRepository {
+    async setPaymentId(orderId: string, paymentId: string): Promise<OrderResult | null> {
+        const order = await orderModel.findByIdAndUpdate(
+            orderId,
+            { $set: { paymentId } },
+            { returnDocument: "after", runValidators: true },
+        );
+        return order ? toOrderResult(order) : null;
+    }
+
     async findIdempotentResponse(key: string): Promise<OrderResult | null> {
         const record = await idempotencyModel.findOne({ key });
         return record?.response == null ? null : toOrderResult(record.response);
