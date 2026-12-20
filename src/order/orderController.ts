@@ -112,7 +112,19 @@ export class OrderController {
             return next(createHttpError(400, "Invalid order id"));
         }
 
-        const order = await this.orderService.getOrderById(orderId as string);
+        // const fields = req.query.fields ? req.query.fields.toString().split(",") : []; // ["orderStatus", "paymentStatus"]
+
+        const fields = req.query.fields
+            ? req.query.fields.toString().split(",").map((f) => f.trim()).filter(Boolean)
+            : [];
+
+
+        const projection = fields.reduce<Record<string, 1>>((acc, field) => {
+            acc[field] = 1;
+            return acc;
+        }, {});
+
+        const order = await this.orderService.getOrderById(orderId as string, projection);
 
         if (!order) {
             return next(createHttpError(400, "Order does not exists"));
