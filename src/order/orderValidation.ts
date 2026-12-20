@@ -108,11 +108,6 @@ const validateOrderFields = (body: Record<string, unknown>) => {
         throw createHttpError(400, "tenantId must be a positive integer");
     }
 
-    const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
-    if (!customerId || !mongoose.isValidObjectId(customerId)) {
-        throw createHttpError(400, "Invalid customer id");
-    }
-
     if (typeof body.address !== "string" || !body.address.trim()) {
         throw createHttpError(400, "Address is required");
     }
@@ -134,7 +129,6 @@ const validateOrderFields = (body: Record<string, unknown>) => {
     }
 
     body.tenantId = tenantId;
-    body.customerId = customerId;
     body.address = body.address.trim();
     body.comment = typeof body.comment === "string" ? body.comment.trim() : "";
     body.paymentMode = (body.paymentMode as string).trim().toLowerCase();

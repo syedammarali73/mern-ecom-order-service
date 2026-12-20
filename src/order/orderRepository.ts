@@ -1,6 +1,6 @@
 import type { Order } from "./orderTypes.js";
 
-export type NewOrder = Omit<Order, "idempotencyKey">;
+export type NewOrder = Omit<Order, "idempotencyKey" | "customerId"> & { customerId: string };
 export type OrderResult = { _id: string;[key: string]: unknown };
 export type OrderPagination = { page: number; limit: number };
 export type OrderPage = {

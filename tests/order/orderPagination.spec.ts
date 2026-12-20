@@ -31,7 +31,7 @@ describe('order pagination', () => {
         const res = { locals: {} } as Response;
         const next = jest.fn() as NextFunction;
         orderPaginationValidation({ query: {} } as Request, res, next);
-        expect(res.locals.orderPagination).toEqual({ page: 1, limit: 20 });
+        expect(res.locals.orderPagination).toEqual({ page: 1, limit: 10 });
         expect(next).toHaveBeenCalledWith();
     });
 

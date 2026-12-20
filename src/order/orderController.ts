@@ -1,4 +1,4 @@
-import type { Request, Response as ExpressResponse, NextFunction } from "express";
+import type { Response as ExpressResponse, NextFunction } from "express";
 import createHttpError from "http-errors";
 import type { Logger } from "winston";
 import { OrderStatus, PaymentMode, PaymentStatus } from "./orderTypes.js";
@@ -8,19 +8,24 @@ import type { MessageBroker } from "../types/broker.js";
 import config from 'config';
 import type { OrderPagination } from "./orderRepository.js";
 import type { AuthRequest } from "../types/index.js";
-import customerModel from "../customer/customerModel.js";
-import orderModel from "./orderModel.js";
+import type { CustomerService } from "../customer/customerService.js";
 
 export class OrderController {
     constructor(
         private readonly logger: Logger,
         private readonly orderService: OrderService,
         private readonly paymentGW: PaymentGateWay,
-        private readonly broker: MessageBroker
+        private readonly broker: MessageBroker,
+        private readonly customerService: CustomerService
     ) { }
 
-    create = async (req: Request, res: ExpressResponse, next: NextFunction) => {
-        const { cart, couponCode, tenantId, paymentMode, customerId, comment, address } = req.body;
+    create = async (req: AuthRequest, res: ExpressResponse, next: NextFunction) => {
+        const { cart, couponCode, tenantId, paymentMode, comment, address } = req.body;
+        const customer = await this.customerService.getCustomer(req.auth.sub);
+        if (!customer) {
+            return next(createHttpError(404, "Customer not found"));
+        }
+        const customerId = String(customer._id);
         this.logger.info("Calculating order total", { itemCount: cart.length });
 
         const subTotal = await this.orderService.calculateTotal(cart);

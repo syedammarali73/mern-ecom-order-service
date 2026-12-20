@@ -1,4 +1,5 @@
-import type { Request, Response as ExpressResponse } from 'express';
+import type { Response as ExpressResponse } from 'express';
+import type { AuthRequest } from '../../src/types/index.js';
 import type { Logger } from 'winston';
 import { jest } from '@jest/globals';
 import productCacheModel from '../../src/productCache/productCacheModel.js';
@@ -24,6 +25,12 @@ describe('OrderController', () => {
         getSession: jest.fn(async () => ({ id: 'session-1', metadata: { orderId: 'order-1' }, paymentStatus: 'unpaid' as const })),
     });
 
+    const mockCustomerService = (customerId: string) => {
+        const service = new CustomerService();
+        jest.spyOn(service, 'getCustomer').mockResolvedValue({ _id: customerId } as never);
+        return service;
+    };
+
     const mockOrderPersistence = (savedOrder: unknown) => {
         jest.spyOn(idempotencyModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
         jest.spyOn(orderModel, 'findOne').mockImplementation(() => Promise.resolve(null) as never);
@@ -40,6 +47,22 @@ describe('OrderController', () => {
         } as never);
     };
 
+    it('returns 404 when the authenticated user has no customer', async () => {
+        const customerService = new CustomerService();
+        jest.spyOn(customerService, 'getCustomer').mockResolvedValue(null);
+        const orderService = { calculateTotal: jest.fn() };
+        const controller = new OrderController(
+            {} as Logger, orderService as never, {} as never, {} as MessageBroker, customerService,
+        );
+        const req = { auth: { sub: 'user-1' }, body: { cart: [] } } as unknown as AuthRequest;
+        const next = jest.fn();
+
+        await controller.create(req, {} as ExpressResponse, next);
+
+        expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }));
+        expect(orderService.calculateTotal).not.toHaveBeenCalled();
+    });
+
     it('fetches and caches product pricing when it is missing from cache', async () => {
         const productId = '64b000000000000000000001';
         const logger = {
@@ -49,9 +72,10 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
+        const customerService = mockCustomerService('64b000000000000000000002');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), customerService, 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
-        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
+        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker, customerService);
         const req = {
             body: {
                 cart: [{
@@ -69,12 +93,12 @@ describe('OrderController', () => {
                     },
                 }],
                 tenantId: 1986,
-                customerId: '64b000000000000000000002',
                 address: 'Mumbai',
                 paymentMode: 'card',
             },
+            auth: { sub: 'user-1' },
             headers: { "idempotency-key": "test-key" },
-        } as unknown as Request;
+        } as unknown as AuthRequest;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
         const cachedProduct = {
             productId,
@@ -106,6 +130,7 @@ describe('OrderController', () => {
         } as unknown as Response);
 
         await controller.create(req, res, jest.fn());
+        expect(customerService.getCustomer).toHaveBeenCalledWith('user-1');
 
         expect(catalogFetch).toHaveBeenCalledWith(
             `http://catalog.test/products/${productId}/pricing`,
@@ -150,8 +175,9 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
-        const controller = new OrderController(logger, orderService, mockPaymentGateway(), broker as unknown as MessageBroker);
+        const customerService = mockCustomerService('64b000000000000000000002');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), customerService, 'http://catalog.test');
+        const controller = new OrderController(logger, orderService, mockPaymentGateway(), broker as unknown as MessageBroker, customerService);
         const req = {
             body: {
                 cart: [{
@@ -163,8 +189,9 @@ describe('OrderController', () => {
                     },
                 }],
             },
+            auth: { sub: 'user-1' },
             headers: { 'idempotency-key': 'test-key' },
-        } as unknown as Request;
+        } as unknown as AuthRequest;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
 
         jest.spyOn(productCacheModel, 'find').mockImplementation(() => [] as never);
@@ -194,9 +221,10 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
+        const customerService = mockCustomerService('64b000000000000000000006');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), customerService, 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
-        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
+        const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker, customerService);
         const req = {
             body: {
                 cart: [{
@@ -214,12 +242,12 @@ describe('OrderController', () => {
                     },
                 }],
                 tenantId: 1986,
-                customerId: '64b000000000000000000006',
                 address: 'Mumbai',
                 paymentMode: 'card',
             },
+            auth: { sub: 'user-1' },
             headers: { 'idempotency-key': 'test-key' },
-        } as unknown as Request;
+        } as unknown as AuthRequest;
         const res = { json: jest.fn() } as unknown as ExpressResponse;
         const cachedProduct = {
             productId,
