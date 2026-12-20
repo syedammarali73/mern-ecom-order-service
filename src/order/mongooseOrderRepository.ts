@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import orderModel from "./orderModel.js";
 import idempotencyModel from "../idempotency/idempotencyModel.js";
-import type { NewOrder, OrderRepository, OrderResult } from "./orderRepository.js";
+import type { NewOrder, OrderPage, OrderPagination, OrderRepository, OrderResult } from "./orderRepository.js";
 
 const toOrderResult = (value: unknown): OrderResult => {
     if (typeof value !== "object" || value === null || !("_id" in value) || value._id == null) {
@@ -16,6 +16,22 @@ const toOrderResult = (value: unknown): OrderResult => {
 };
 
 export class MongooseOrderRepository implements OrderRepository {
+
+    async findByCustomerId(customerId: string, { page, limit }: OrderPagination): Promise<OrderPage> {
+        const [orders, totalItems] = await Promise.all([
+            orderModel.find({ customerId }, { cart: 0, idempotencyKey: 0 })
+                .sort({ createdAt: -1, _id: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit),
+            orderModel.countDocuments({ customerId }),
+        ]);
+
+        return {
+            orders: orders.map(toOrderResult),
+            pagination: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
+        };
+    }
+
     async setPaymentId(orderId: string, paymentId: string): Promise<OrderResult | null> {
         const order = await orderModel.findByIdAndUpdate(
             orderId,

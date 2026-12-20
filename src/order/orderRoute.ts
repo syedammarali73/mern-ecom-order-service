@@ -8,16 +8,22 @@ import { createMessageBroker } from '../common/factories/brokerFactory.js';
 import { OrderService } from './orderService.js';
 import { MongooseOrderRepository } from './mongooseOrderRepository.js';
 import { StripeGateWay } from '../payment/stripe.js';
+import type { AuthRequest } from '../types/index.js';
+import { CustomerService } from '../customer/customerService.js';
+import { orderPaginationValidation } from './orderPaginationValidation.js';
 
 const router = express.Router();
 const messageBroker = createMessageBroker();
 
 const orderRepository = new MongooseOrderRepository();
-const orderService = new OrderService(logger, messageBroker, orderRepository);
+const customerService = new CustomerService();
+const orderService = new OrderService(logger, messageBroker, orderRepository, customerService);
 const paymentGW = new StripeGateWay();
 
 const orderController = new OrderController(logger, orderService, paymentGW, messageBroker);
 
 router.post('/', authenticate, orderValidation, asyncWrapper(orderController.create));
+
+router.get('/mine', authenticate, orderPaginationValidation, asyncWrapper((req, res, next) => orderController.getMine(req as AuthRequest, res, next)));
 
 export default router;

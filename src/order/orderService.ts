@@ -9,15 +9,27 @@ import type { MessageBroker } from "../types/broker.js";
 import config from "config";
 import { validateProductMessage } from "../productCache/productMessageValidation.js";
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
-import type { OrderRepository, NewOrder, OrderResult } from "./orderRepository.js";
+import type { OrderRepository, NewOrder, OrderPagination, OrderResult } from "./orderRepository.js";
+import type { CustomerService } from "../customer/customerService.js";
 
 export class OrderService {
     constructor(
         private readonly logger: Logger,
         private readonly broker: Pick<MessageBroker, "sendMessage">,
         private readonly orderRepository: OrderRepository,
+        private readonly customerService: CustomerService,
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
+
+    getMyOrders = async (userId: string, pagination: OrderPagination) => {
+        const customer = await this.customerService.getCustomer(userId);
+
+        if (!customer) {
+            throw createHttpError(404, "Customer not found");
+        }
+
+        return this.orderRepository.findByCustomerId(String(customer._id), pagination);
+    };
 
     setPaymentId = async (orderId: string, paymentId: string): Promise<OrderResult> => {
         const order = await this.orderRepository.setPaymentId(orderId, paymentId);

@@ -6,6 +6,10 @@ import type { OrderService } from "./orderService.js";
 import type { PaymentGateWay } from "../payment/paymentTypes.js";
 import type { MessageBroker } from "../types/broker.js";
 import config from 'config';
+import type { OrderPagination } from "./orderRepository.js";
+import type { AuthRequest } from "../types/index.js";
+import customerModel from "../customer/customerModel.js";
+import orderModel from "./orderModel.js";
 
 export class OrderController {
     constructor(
@@ -78,4 +82,17 @@ export class OrderController {
 
         return res.json({ paymentUrl: null });
     };
+
+    getMine = async (req: AuthRequest, res: ExpressResponse, next: NextFunction) => {
+        const userId = req.auth.sub;
+
+        if (!userId) {
+            return next(createHttpError(400, 'No userId found'))
+        }
+
+        const pagination = res.locals.orderPagination as OrderPagination;
+        const result = await this.orderService.getMyOrders(userId, pagination);
+
+        return res.json(result);
+    }
 }

@@ -9,6 +9,7 @@ import mongoose from 'mongoose';
 import { OrderController } from '../../src/order/orderController.js';
 import { OrderService } from '../../src/order/orderService.js';
 import { MongooseOrderRepository } from '../../src/order/mongooseOrderRepository.js';
+import { CustomerService } from '../../src/customer/customerService.js';
 import type { ProductPricingCache, ToppingPricingCache } from '../../src/types/index.js';
 import type { MessageBroker } from '../../src/types/broker.js';
 
@@ -48,7 +49,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
         const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
         const req = {
@@ -149,7 +150,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
         const controller = new OrderController(logger, orderService, mockPaymentGateway(), broker as unknown as MessageBroker);
         const req = {
             body: {
@@ -193,7 +194,7 @@ describe('OrderController', () => {
             error: jest.fn(),
         } as unknown as Logger;
         const broker = { sendMessage: jest.fn(async () => { }) };
-        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), 'http://catalog.test');
+        const orderService = new OrderService(logger, broker as unknown as Pick<MessageBroker, 'sendMessage'>, new MongooseOrderRepository(), new CustomerService(), 'http://catalog.test');
         const paymentGW = mockPaymentGateway();
         const controller = new OrderController(logger, orderService, paymentGW, broker as unknown as MessageBroker);
         const req = {
