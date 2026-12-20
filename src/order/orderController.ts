@@ -122,7 +122,7 @@ export class OrderController {
         const projection = fields.reduce<Record<string, 1>>((acc, field) => {
             acc[field] = 1;
             return acc;
-        }, {});
+        }, { customerId: 1 });
 
         const order = await this.orderService.getOrderById(orderId as string, projection);
 
@@ -148,7 +148,7 @@ export class OrderController {
                 return next(createHttpError(400, "No customer found."));
             }
 
-            if (order.customerId.toString() === customer._id.toString()) {
+            if (order.customerId._id.toString() === customer._id.toString()) {
                 return res.json(order);
             }
         }

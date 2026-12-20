@@ -23,7 +23,7 @@ export class OrderService {
     ) { }
 
     getOrderById = async (orderId: string, projection: Record<string, 1> = {}) => {
-        return await orderModel.findOne({ _id: orderId }, projection).select("-idempotencyKey").lean();
+        return await orderModel.findOne({ _id: orderId }, projection).populate('customerId').select("-idempotencyKey").lean();
     }
 
     getMyOrders = async (userId: string, pagination: OrderPagination) => {
