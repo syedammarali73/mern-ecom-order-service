@@ -11,6 +11,7 @@ import { validateProductMessage } from "../productCache/productMessageValidation
 import { validateToppingMessage } from "../toppingCache/toppingMessageValidation.js";
 import type { OrderRepository, NewOrder, OrderPagination, OrderResult } from "./orderRepository.js";
 import type { CustomerService } from "../customer/customerService.js";
+import orderModel from "./orderModel.js";
 
 export class OrderService {
     constructor(
@@ -20,6 +21,10 @@ export class OrderService {
         private readonly customerService: CustomerService,
         private readonly catalogBaseUrl = process.env.CATALOG_SERVICE_URL ?? config.get<string>("catalog.baseUrl"),
     ) { }
+
+    getOrderById = async (orderId: string) => {
+        return await orderModel.findOne({ _id: orderId }).select("-idempotencyKey").lean();
+    }
 
     getMyOrders = async (userId: string, pagination: OrderPagination) => {
         const customer = await this.customerService.getCustomer(userId);

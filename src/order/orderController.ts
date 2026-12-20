@@ -9,6 +9,7 @@ import config from 'config';
 import type { OrderPagination } from "./orderRepository.js";
 import type { AuthRequest } from "../types/index.js";
 import type { CustomerService } from "../customer/customerService.js";
+import { isValidObjectId } from "mongoose";
 
 export class OrderController {
     constructor(
@@ -99,5 +100,47 @@ export class OrderController {
         const result = await this.orderService.getMyOrders(userId, pagination);
 
         return res.json(result);
+    }
+
+    getSingle = async (req: AuthRequest, res: ExpressResponse, next: NextFunction) => {
+        const { orderId } = req.params;
+        const { sub: userId, role, tenant } = req.auth;
+
+        this.logger.debug(`orderId: ${orderId}, userId: ${userId}, role: ${role}, tenant: ${tenant}`);
+
+        if (!isValidObjectId(orderId)) {
+            return next(createHttpError(400, "Invalid order id"));
+        }
+
+        const order = await this.orderService.getOrderById(orderId as string);
+
+        if (!order) {
+            return next(createHttpError(400, "Order does not exists"));
+        }
+
+        // What roles can access this endpoint: admin, manager (for their own restaurant), customer (own order)
+        if (role === 'admin') {
+            return res.json(order);
+        }
+
+        const myRestaurantOrder = String(order.tenantId) === String(tenant);
+
+        if (role === 'manager' && myRestaurantOrder) {
+            return res.json(order);
+        }
+
+        if (role === 'customer') {
+            const customer = await this.customerService.getCustomer(userId);
+
+            if (!customer) {
+                return next(createHttpError(400, "No customer found."));
+            }
+
+            if (order.customerId.toString() === customer._id.toString()) {
+                return res.json(order);
+            }
+        }
+
+        return next(createHttpError(403, "Operation not permitted."));
     }
 }
