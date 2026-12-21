@@ -11,6 +11,7 @@ import { StripeGateWay } from '../payment/stripe.js';
 import type { AuthRequest } from '../types/index.js';
 import { CustomerService } from '../customer/customerService.js';
 import { orderPaginationValidation } from './orderPaginationValidation.js';
+import orderStatusValidation from './orderStatusValidation.js';
 
 const router = express.Router();
 const messageBroker = createMessageBroker();
@@ -26,6 +27,7 @@ router.post('/', authenticate, orderValidation, asyncWrapper((req, res, next) =>
 router.get('/', authenticate, asyncWrapper((req, res, next) => orderController.getAll(req as AuthRequest, res, next)));
 router.get('/mine', authenticate, orderPaginationValidation, asyncWrapper((req, res, next) => orderController.getMine(req as AuthRequest, res, next)));
 router.get('/:orderId', authenticate, asyncWrapper((req, res, next) => orderController.getSingle(req as AuthRequest, res, next)));
+router.patch('/change-status/:orderId', authenticate, orderStatusValidation, asyncWrapper((req, res, next) => orderController.changeStatus(req as AuthRequest, res, next)));
 
 
 export default router;

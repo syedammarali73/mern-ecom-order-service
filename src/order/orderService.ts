@@ -26,6 +26,14 @@ export class OrderService {
         return await orderModel.findOne({ _id: orderId }, projection).populate('customerId').select("-idempotencyKey").lean();
     }
 
+    getOrder = async (orderId: string) => {
+        return await orderModel.findOne({ _id: orderId });
+    }
+
+    updateOrderStatus = async (orderId: string, status: string) => {
+        return await orderModel.findOneAndUpdate({ _id: orderId }, { orderStatus: status }, { returnDocument: 'after' });
+    }
+
     enrichOrderToppings = async <T>(order: T): Promise<T> => {
         const orderRecord = order as Record<string, unknown>;
         if (!Array.isArray(orderRecord.cart)) return order;

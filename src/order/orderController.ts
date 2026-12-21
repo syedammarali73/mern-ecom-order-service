@@ -11,6 +11,7 @@ import type { AuthRequest } from "../types/index.js";
 import type { CustomerService } from "../customer/customerService.js";
 import { isValidObjectId } from "mongoose";
 import { Roles } from "../constants.ts/index.js";
+import orderModel from "./orderModel.js";
 
 export class OrderController {
     constructor(
@@ -178,5 +179,43 @@ export class OrderController {
         }
 
         return next(createHttpError(403, "Operation not permitted."));
+    }
+
+    changeStatus = async (req: AuthRequest, res: ExpressResponse, next: NextFunction) => {
+        const { role, tenant: tenantId } = req.auth;
+        const orderId = req.params.orderId;
+        const status = req.body.status as OrderStatus;
+
+        if (role === Roles.ADMIN || role === Roles.MANAGER) {
+            const order = await this.orderService.getOrder(`${orderId}`);
+
+            if (!order) {
+                return next(createHttpError(400, 'Order not found.'))
+            }
+
+            const orderTenantId = String(order.tenantId).trim();
+            const managerTenantId = String(tenantId).trim();
+
+            const isMyRestaurantOrder = orderTenantId === managerTenantId;
+
+            this.logger.debug("Checking manager order tenant scope", {
+                orderTenantId,
+                orderTenantIdType: typeof order.tenantId,
+                managerTenantId,
+                managerTenantIdType: typeof tenantId,
+                isMyRestaurantOrder,
+            });
+
+            if (role === Roles.MANAGER && !isMyRestaurantOrder) {
+                return next(createHttpError(403, 'Not allowed.'))
+            }
+
+            const updatedOrder = await this.orderService.updateOrderStatus(`${orderId}`, status);
+
+            // todo: send to kafka
+            return res.json({ _id: updatedOrder?._id })
+        }
+
+        return next(createHttpError(403, "Not allowed."));
     }
 }
