@@ -64,7 +64,7 @@ export class OrderController {
             taxes,
             total,
             paymentMode,
-            orderStatus: OrderStatus.PREPARING,
+            orderStatus: OrderStatus.RECEIVED,
             paymentStatus: PaymentStatus.PENDING,
         });
 
