@@ -43,12 +43,18 @@ export interface ToppingPricingCache {
   toppingId: string;
   price: number;
   tenantId: string;
+  name?: string;
+  image?: string;
+  categoryId?: string;
 }
 
 export interface ToppingMessage {
   id: string;
   price: number;
   tenantId: string;
+  name?: string;
+  image?: string;
+  categoryId?: string;
 }
 
 export interface ProductPriceConfiguration {
@@ -70,7 +76,14 @@ export type Product = {
 
 export interface CartChosenConfiguration {
   priceConfiguration: Record<string, string>;
-  selectedToppings: Array<{ _id: string }>;
+  selectedToppings: Array<{
+    _id: string;
+    name?: string;
+    image?: string;
+    price?: number;
+    tenantId?: string;
+    categoryId?: string;
+  }>;
 }
 
 export interface CartItem extends Pick<Product, "_id" | "name" | "image" | "priceConfiguration"> {

@@ -134,13 +134,13 @@ export class OrderController {
 
         // What roles can access this endpoint: admin, manager (for their own restaurant), customer (own order)
         if (role === 'admin') {
-            return res.json(order);
+            return res.json(await this.orderService.enrichOrderToppings(order));
         }
 
         const myRestaurantOrder = String(order.tenantId) === String(tenant);
 
         if (role === 'manager' && myRestaurantOrder) {
-            return res.json(order);
+            return res.json(await this.orderService.enrichOrderToppings(order));
         }
 
         if (role === 'customer') {
@@ -151,7 +151,7 @@ export class OrderController {
             }
 
             if (order.customerId._id.toString() === customer._id.toString()) {
-                return res.json(order);
+                return res.json(await this.orderService.enrichOrderToppings(order));
             }
         }
 

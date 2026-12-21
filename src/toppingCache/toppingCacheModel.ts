@@ -14,7 +14,10 @@ const toppingCacheSchema = new mongoose.Schema<ToppingPricingCache>({
     tenantId: {
         type: String,
         required: true
-    }
+    },
+    name: { type: String, required: false },
+    image: { type: String, required: false },
+    categoryId: { type: String, required: false },
 }, { timestamps: true });
 
 toppingCacheSchema.index({ toppingId: 1 }, { unique: true })

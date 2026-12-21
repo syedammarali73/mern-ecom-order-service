@@ -20,5 +20,12 @@ export const validateToppingMessage = (value: unknown): ToppingMessage => {
         throw new Error("Invalid topping update message: tenantId must be a non-empty string");
     }
 
+    for (const field of ["name", "image", "categoryId"] as const) {
+        const fieldValue = value[field];
+        if (fieldValue !== undefined && (typeof fieldValue !== "string" || !fieldValue.trim())) {
+            throw new Error(`Invalid topping update message: ${field} must be a non-empty string`);
+        }
+    }
+
     return value as unknown as ToppingMessage;
 };

@@ -26,6 +26,63 @@ export class OrderService {
         return await orderModel.findOne({ _id: orderId }, projection).populate('customerId').select("-idempotencyKey").lean();
     }
 
+    enrichOrderToppings = async <T>(order: T): Promise<T> => {
+        const orderRecord = order as Record<string, unknown>;
+        if (!Array.isArray(orderRecord.cart)) return order;
+
+        const cart = orderRecord.cart as Array<{ chosenConfiguration?: { selectedToppings?: Array<Record<string, unknown>> } }>;
+        const toppingIds = [...new Set(cart.flatMap((item) =>
+            (item.chosenConfiguration?.selectedToppings ?? [])
+                .map((topping) => topping._id)
+                .filter((id): id is string => typeof id === "string"),
+        ))];
+        if (toppingIds.length === 0) return order;
+
+        const cachedToppings = await toppingCacheModel.find({ toppingId: { $in: toppingIds } });
+        const toppingsById = new Map<string, ToppingPricingCache>(cachedToppings.map((topping) => [
+            topping.toppingId,
+            {
+                toppingId: topping.toppingId,
+                price: topping.price,
+                tenantId: topping.tenantId,
+                ...(topping.name ? { name: topping.name } : {}),
+                ...(topping.image ? { image: topping.image } : {}),
+                ...(topping.categoryId ? { categoryId: topping.categoryId } : {}),
+            },
+        ]));
+        const missingDetails = toppingIds.filter((id) => {
+            const topping = toppingsById.get(id);
+            return !topping
+                || typeof topping.price !== "number"
+                || !Number.isFinite(topping.price)
+                || !topping.name
+                || !topping.image;
+        });
+
+        await Promise.all(missingDetails.map(async (id) => {
+            const topping = await this.fetchAndCacheToppingPricing(id);
+            if (topping) toppingsById.set(id, topping);
+        }));
+
+        for (const item of cart) {
+            for (const selectedTopping of item.chosenConfiguration?.selectedToppings ?? []) {
+                const id = selectedTopping._id;
+                if (typeof id !== "string") continue;
+                const cached = toppingsById.get(id);
+                if (!cached) continue;
+                Object.assign(selectedTopping, {
+                    ...(cached.name ? { name: cached.name } : {}),
+                    ...(cached.image ? { image: cached.image } : {}),
+                    price: cached.price,
+                    tenantId: cached.tenantId,
+                    ...(cached.categoryId ? { categoryId: cached.categoryId } : {}),
+                });
+            }
+        }
+
+        return order;
+    };
+
     getMyOrders = async (userId: string, pagination: OrderPagination) => {
         const customer = await this.customerService.getCustomer(userId);
 
@@ -279,6 +336,9 @@ export class OrderService {
                 id: topping._id,
                 price: topping.price,
                 tenantId: topping.tenantId,
+                name: topping.name,
+                image: topping.image,
+                categoryId: topping.categoryId,
             });
         } catch (error) {
             this.logger.error("Catalog returned an invalid topping pricing response", { toppingId, error });
@@ -296,7 +356,15 @@ export class OrderService {
         await this.publishCacheUpdate(config.get<string>("kafka.topic1"), toppingMessage, toppingId);
         const cachedTopping = await toppingCacheModel.findOneAndUpdate(
             { toppingId },
-            { $set: { price: toppingMessage.price, tenantId: toppingMessage.tenantId } },
+            {
+                $set: {
+                    price: toppingMessage.price,
+                    tenantId: toppingMessage.tenantId,
+                    ...(toppingMessage.name ? { name: toppingMessage.name } : {}),
+                    ...(toppingMessage.image ? { image: toppingMessage.image } : {}),
+                    ...(toppingMessage.categoryId ? { categoryId: toppingMessage.categoryId } : {}),
+                },
+            },
             { upsert: true, returnDocument: "after", runValidators: true },
         );
 

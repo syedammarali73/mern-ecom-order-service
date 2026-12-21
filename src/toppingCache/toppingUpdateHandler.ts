@@ -16,7 +16,10 @@ export const handleToppingUpdate = async (value: string) => {
         {
             $set: {
                 price: topping.price,
-                tenantId: topping.tenantId
+                tenantId: topping.tenantId,
+                ...(topping.name !== undefined ? { name: topping.name } : {}),
+                ...(topping.image !== undefined ? { image: topping.image } : {}),
+                ...(topping.categoryId !== undefined ? { categoryId: topping.categoryId } : {}),
             }
         },
         { upsert: true, runValidators: true },
