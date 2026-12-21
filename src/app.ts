@@ -6,8 +6,20 @@ import customerRouter from './customer/customerRoute.js';
 import couponRouter from './coupon/couponRoute.js';
 import orderRouter from './order/orderRoute.js';
 import paymentRouter from './payment/paymentRoute.js';
+import cors from 'cors';
+import config from 'config'
 
 const app = express();
+
+app.disable('x-powered-by');
+const allowedOrigins = config.get<string[]>('server.url_origin');
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
 
 app.use(cookieParser());
 app.use(express.json());
