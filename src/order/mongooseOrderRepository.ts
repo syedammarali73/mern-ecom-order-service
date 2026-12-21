@@ -17,6 +17,14 @@ const toOrderResult = (value: unknown): OrderResult => {
 
 export class MongooseOrderRepository implements OrderRepository {
 
+    async findAll(filter: { tenantId?: string }): Promise<OrderResult[]> {
+        const orders = await orderModel.find(filter)
+            .sort({ createdAt: -1 })
+            .populate("customerId")
+            .exec();
+        return orders.map(toOrderResult);
+    }
+
     async findByCustomerId(customerId: string, { page, limit }: OrderPagination): Promise<OrderPage> {
         const [orders, totalItems] = await Promise.all([
             orderModel.find({ customerId }, { cart: 0, idempotencyKey: 0 })

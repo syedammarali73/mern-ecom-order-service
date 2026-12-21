@@ -10,6 +10,7 @@ import type { OrderPagination } from "./orderRepository.js";
 import type { AuthRequest } from "../types/index.js";
 import type { CustomerService } from "../customer/customerService.js";
 import { isValidObjectId } from "mongoose";
+import { Roles } from "../constants.ts/index.js";
 
 export class OrderController {
     constructor(
@@ -130,6 +131,7 @@ export class OrderController {
             return next(createHttpError(400, "Order does not exists"));
         }
 
+
         // What roles can access this endpoint: admin, manager (for their own restaurant), customer (own order)
         if (role === 'admin') {
             return res.json(order);
@@ -151,6 +153,28 @@ export class OrderController {
             if (order.customerId._id.toString() === customer._id.toString()) {
                 return res.json(order);
             }
+        }
+
+        return next(createHttpError(403, "Operation not permitted."));
+    }
+
+    getAll = async (req: AuthRequest, res: ExpressResponse, next: NextFunction) => {
+        const { role, tenant: managerTenantId } = req.auth;
+        const requestedTenantId = typeof req.query.tenantId === "string"
+            ? req.query.tenantId
+            : undefined;
+        if (role === Roles.CUSTOMER) {
+            return next(createHttpError(403, "Not allowed."));
+        }
+
+        if (role === Roles.ADMIN) {
+            const orders = await this.orderService.getAllOrders(requestedTenantId);
+            return res.json(orders);
+        }
+
+        if (role === Roles.MANAGER) {
+            const orders = await this.orderService.getAllOrders(managerTenantId);
+            return res.json(orders);
         }
 
         return next(createHttpError(403, "Operation not permitted."));

@@ -14,4 +14,5 @@ export interface OrderRepository {
     createOrderWithIdempotency(key: string, order: NewOrder): Promise<OrderResult>;
     setPaymentId(orderId: string, paymentId: string): Promise<OrderResult | null>;
     findByCustomerId(customerId: string, pagination: OrderPagination): Promise<OrderPage>;
+    findAll(filter: { tenantId?: string }): Promise<OrderResult[]>;
 }

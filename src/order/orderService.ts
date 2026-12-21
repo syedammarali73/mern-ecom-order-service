@@ -36,6 +36,10 @@ export class OrderService {
         return this.orderRepository.findByCustomerId(String(customer._id), pagination);
     };
 
+    getAllOrders = async (tenantId?: string): Promise<OrderResult[]> => {
+        return this.orderRepository.findAll(tenantId ? { tenantId } : {});
+    };
+
     setPaymentId = async (orderId: string, paymentId: string): Promise<OrderResult> => {
         const order = await this.orderRepository.setPaymentId(orderId, paymentId);
         if (!order) throw createHttpError(404, "Order not found");

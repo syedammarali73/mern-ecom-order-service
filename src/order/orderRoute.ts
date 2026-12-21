@@ -23,6 +23,7 @@ const paymentGW = new StripeGateWay();
 const orderController = new OrderController(logger, orderService, paymentGW, messageBroker, customerService);
 
 router.post('/', authenticate, orderValidation, asyncWrapper((req, res, next) => orderController.create(req as AuthRequest, res, next)));
+router.get('/', authenticate, asyncWrapper((req, res, next) => orderController.getAll(req as AuthRequest, res, next)));
 router.get('/mine', authenticate, orderPaginationValidation, asyncWrapper((req, res, next) => orderController.getMine(req as AuthRequest, res, next)));
 router.get('/:orderId', authenticate, asyncWrapper((req, res, next) => orderController.getSingle(req as AuthRequest, res, next)));
 
