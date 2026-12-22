@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import type { PaymentGateWay } from "./paymentTypes.js";
 import type { Logger } from "winston";
 import orderModel from "../order/orderModel.js";
-import { PaymentStatus } from "../order/orderTypes.js";
+import { OrderEvents, PaymentStatus } from "../order/orderTypes.js";
 import type { MessageBroker } from "../types/broker.js";
 import config from 'config';
 
@@ -35,7 +35,12 @@ export class PaymentController {
             )
 
             // todo: prevention for broker message fail
-            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(updatedOrder));
+            const brokerMessage = {
+                event_type: OrderEvents.PAYMENT_STATUS_UPDATE,
+                data: updatedOrder
+            }
+
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(brokerMessage), updatedOrder?._id.toString());
         }
 
         return res.json({ success: true });

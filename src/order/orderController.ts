@@ -1,7 +1,7 @@
 import type { Response as ExpressResponse, NextFunction } from "express";
 import createHttpError from "http-errors";
 import type { Logger } from "winston";
-import { OrderStatus, PaymentMode, PaymentStatus } from "./orderTypes.js";
+import { OrderEvents, OrderStatus, PaymentMode, PaymentStatus } from "./orderTypes.js";
 import type { OrderService } from "./orderService.js";
 import type { PaymentGateWay } from "../payment/paymentTypes.js";
 import type { MessageBroker } from "../types/broker.js";
@@ -81,12 +81,24 @@ export class OrderController {
             });
 
             const updatedOrder = await this.orderService.setPaymentId(newOrder[0]._id, session.id);
-            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify([updatedOrder]));
+
+            const brokerMessage = {
+                event_type: OrderEvents.ORDER_CREATE,
+                data: updatedOrder
+            }
+
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(brokerMessage), updatedOrder._id.toString());
+
             return res.json({ paymentUrl: session.paymentUrl });
         }
 
         // CASH Payment
-        await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(newOrder));
+        const brokerMessage = {
+            event_type: OrderEvents.ORDER_CREATE,
+            data: newOrder[0]
+        }
+
+        await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(brokerMessage), newOrder[0]._id.toString());
 
         return res.json({ paymentUrl: null });
     };
@@ -212,7 +224,13 @@ export class OrderController {
 
             const updatedOrder = await this.orderService.updateOrderStatus(`${orderId}`, status);
 
-            // todo: send to kafka
+            const brokerMessage = {
+                event_type: OrderEvents.ORDER_STATUS_UPDATE,
+                data: updatedOrder
+            }
+
+            await this.broker.sendMessage(config.get('kafka.topic2'), JSON.stringify(brokerMessage), updatedOrder?._id.toString());
+
             return res.json({ _id: updatedOrder?._id })
         }
 
