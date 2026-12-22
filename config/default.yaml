@@ -1,6 +1,10 @@
 server:
   port: 5503
   host: localhost
+  url_origin: 
+    - "http://localhost:5173"
+    - "http://localhost:3000"
+    - "http://localhost:8000"
 auth:
   jwksUri: http://localhost:5501/.well-known/jwks.json
 database:
