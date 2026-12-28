@@ -9,9 +9,7 @@ export const createMessageBroker = (): MessageBroker => {
 
     // making singletone
     if (!broker) {
-        broker = new KafkaBroker('order-service', [
-            config.get('kafka.broker'),
-        ]);
+        broker = new KafkaBroker('order-service', config.get('kafka.broker'));
     }
 
     return broker;

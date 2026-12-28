@@ -1,13 +1,32 @@
-import { Kafka, type Consumer, type EachMessagePayload, type Producer } from "kafkajs";
+import { Kafka, type Consumer, type EachMessagePayload, type KafkaConfig, type Producer } from "kafkajs";
 import type { MessageBroker } from "../types/broker.js";
 import { handleProductUpdate } from "../productCache/productUpdateHandler.js";
 import { handleToppingUpdate } from "../toppingCache/toppingUpdateHandler.js";
+import config from 'config';
 
 export class KafkaBroker implements MessageBroker {
     private consumer: Consumer;
     private producer: Producer;
     constructor(clientId: string, brokers: string[]) {
-        const kafka = new Kafka({ clientId, brokers });
+        let kafkaConfig: KafkaConfig = {
+            clientId,
+            brokers
+        }
+
+        if (process.env.NODE_ENV === 'production') {
+            kafkaConfig = {
+                ...kafkaConfig,
+                ssl: true,
+                connectionTimeout: 45000,
+                sasl: {
+                    mechanism: 'plain',
+                    username: config.get('kafka.sasl.username'),
+                    password: config.get('kafka.sasl.password'),
+                },
+            };
+        }
+
+        const kafka = new Kafka(kafkaConfig);
         this.consumer = kafka.consumer({ groupId: clientId });
         this.producer = kafka.producer();
     }
