@@ -1,0 +1,118 @@
+name: CI
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build the project
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run eslint
+        run: npm run lint
+
+      - name: Prepare config override for tests
+        env:
+          TEST_CONFIG_YAML: ${{ secrets.TEST_CONFIG_YAML }}
+        run: |
+          CFG_DIR="${{ runner.temp }}/config"
+          mkdir -p "$CFG_DIR"
+          if [ -z "$TEST_CONFIG_YAML" ]; then
+            echo "TEST_CONFIG_YAML secret is empty or missing" >&2
+            exit 1
+          fi
+          printf '%s\n' "$TEST_CONFIG_YAML" > "$CFG_DIR/test.yaml"
+          echo "NODE_CONFIG_DIR=$CFG_DIR" >> "$GITHUB_ENV"
+
+      - name: Test and coverage
+        run: npm run test
+        env:
+          NODE_ENV: test
+          NODE_CONFIG: '{"database":{"url":"mongodb://127.0.0.1:27017/catalog_test"}}'
+
+      - name: Clean up temp config
+        if: always()
+        run: rm -rf "${{ runner.temp }}/config"
+
+      - name: Build-ts
+        run: npm run build
+
+      - name: Verify coverage
+        run: |
+          if [ -f coverage/lcov.info ]; then
+            echo "lcov exists"
+          else
+            echo "lcov missing"
+            exit 1
+          fi
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@0303d6b62e310685c0e34d0b9cde218036885c4d # v5.0.0
+        with:
+          args: >-
+            -Dsonar.projectKey=syedammarali73_mern-ecom-order-service
+            -Dsonar.organization=syed-ammar-ali
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  build-and-push-docker:
+    name: Build and Push Docker Image
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: syedammarali73/mernstack_order_service
+      IMAGE_TAG: build-${{ github.run_number }}
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Build Docker image
+        run: docker build -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} --platform linux/amd64 -f docker/production/Dockerfile .
+
+      - name: Push Docker image to Docker Hub
+        run: docker push ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
