@@ -47,6 +47,7 @@ jobs:
 
       - name: Prepare config override for tests
         env:
+
           TEST_CONFIG_YAML: ${{ secrets.TEST_CONFIG_YAML }}
         run: |
           CFG_DIR="${{ runner.temp }}/config"
@@ -62,6 +63,7 @@ jobs:
         run: npm run test
         env:
           NODE_ENV: test
+          NODE_CONFIG: '{"database":{"url":"mongodb://127.0.0.1:27017/order_test"}}'
 
       - name: Clean up temp config
         if: always()
