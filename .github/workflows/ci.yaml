@@ -47,7 +47,6 @@ jobs:
 
       - name: Prepare config override for tests
         env:
-
           TEST_CONFIG_YAML: ${{ secrets.TEST_CONFIG_YAML }}
         run: |
           CFG_DIR="${{ runner.temp }}/config"
@@ -85,7 +84,7 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@0303d6b62e310685c0e34d0b9cde218036885c4d # v5.0.0
         with:
           args: >-
-            -Dsonar.projectKey=syedammarali73_mern-ecom-order-service
+            -Dsonar.projectKey=syedammarali73_mern-ecom-order-service -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
             -Dsonar.organization=syed-ammar-ali
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
             -Dsonar.qualitygate.wait=true
