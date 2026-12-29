@@ -11,7 +11,6 @@ import type { AuthRequest } from "../types/index.js";
 import type { CustomerService } from "../customer/customerService.js";
 import { isValidObjectId } from "mongoose";
 import { Roles } from "../constants.ts/index.js";
-import orderModel from "./orderModel.js";
 
 export class OrderController {
     constructor(
