@@ -62,7 +62,6 @@ jobs:
         run: npm run test
         env:
           NODE_ENV: test
-          NODE_CONFIG: '{"database":{"url":"mongodb://127.0.0.1:27017/catalog_test"}}'
 
       - name: Clean up temp config
         if: always()
