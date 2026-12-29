@@ -19,7 +19,7 @@ describe('Product update message validation', () => {
     };
 
     beforeAll(async () => {
-        await mongoose.connect(config.get<string>('database.MONGO_TEST_URI'));
+        await mongoose.connect(config.get<string>('database.url'));
     });
 
     afterEach(async () => {

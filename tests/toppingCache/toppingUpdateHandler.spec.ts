@@ -12,7 +12,7 @@ describe('Topping update message handling', () => {
     };
 
     beforeAll(async () => {
-        await mongoose.connect(config.get<string>('database.MONGO_TEST_URI'));
+        await mongoose.connect(config.get<string>('database.url'));
     });
 
     afterEach(async () => {

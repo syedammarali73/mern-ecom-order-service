@@ -21,7 +21,7 @@ describe('PATCH /customers/addresses/:id', () => {
 
     beforeAll(async () => {
         jwks = createJWKSMock('http://localhost:5501');
-        await mongoose.connect(config.get<string>('database.MONGO_TEST_URI'));
+        await mongoose.connect(config.get<string>('database.url'));
     });
 
     beforeEach(() => {
