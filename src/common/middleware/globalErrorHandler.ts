@@ -9,6 +9,8 @@ export const globalErrorHandler = (
   res: Response,
   _next: NextFunction,
 ) => {
+  void _next;
+
   const errorId = uuidv4();
 
   const statusCode = err.status || 500;
