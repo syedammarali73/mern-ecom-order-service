@@ -85,35 +85,31 @@ describe("OrderService", () => {
     jest
       .spyOn(toppingCacheModel, "find")
       .mockImplementation(() => Promise.resolve([]) as never);
-    jest
-      .spyOn(toppingCacheModel, "findOneAndUpdate")
-      .mockResolvedValue({
-        toppingId: "t1",
+    jest.spyOn(toppingCacheModel, "findOneAndUpdate").mockResolvedValue({
+      toppingId: "t1",
+      price: 15,
+      tenantId: "8",
+      name: "Olive",
+      image: "olive.png",
+      categoryId: "c1",
+    } as never);
+    const fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        _id: "t1",
         price: 15,
         tenantId: "8",
         name: "Olive",
         image: "olive.png",
         categoryId: "c1",
-      } as never);
-    const fetchSpy = jest
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          _id: "t1",
-          price: 15,
-          tenantId: "8",
-          name: "Olive",
-          image: "olive.png",
-          categoryId: "c1",
-        }),
-      } as Response);
+      }),
+    } as Response);
     await expect(service.enrichOrderToppings(order)).resolves.toBe(order);
     expect(fetchSpy).toHaveBeenCalledWith("http://catalog.test/toppings/t1");
-    expect(order.cart[0].chosenConfiguration.selectedToppings[0]).toMatchObject(
-      { price: 15, name: "Olive", tenantId: "8" },
-    );
+    expect(
+      order.cart[0]?.chosenConfiguration?.selectedToppings?.[0],
+    ).toMatchObject({ price: 15, name: "Olive", tenantId: "8" });
     const noCart = { cart: "nope" };
     await expect(service.enrichOrderToppings(noCart)).resolves.toBe(noCart);
     await expect(
@@ -122,11 +118,13 @@ describe("OrderService", () => {
   });
 
   it("handles customer lookup, tenant filtering and missing payment orders", async () => {
-    (customerService.getCustomer as jest.Mock).mockResolvedValue(null);
+    (customerService.getCustomer as jest.Mock).mockResolvedValue(null as never);
     await expect(
       service.getMyOrders("u1", { page: 1, limit: 10 }),
     ).rejects.toMatchObject({ status: 404 });
-    (customerService.getCustomer as jest.Mock).mockResolvedValue({ _id: "c1" });
+    (customerService.getCustomer as jest.Mock).mockResolvedValue({
+      _id: "c1",
+    } as never);
     const page = { orders: [], pagination: {} };
     repository.findByCustomerId.mockResolvedValue(page as never);
     await expect(
@@ -150,12 +148,10 @@ describe("OrderService", () => {
   });
 
   it("returns valid coupon discount and zero for absent, blank or expired coupons", async () => {
-    const find = jest
-      .spyOn(couponModel, "findOne")
-      .mockResolvedValue({
-        discount: 12,
-        validUpto: new Date(Date.now() + 60000),
-      } as never);
+    const find = jest.spyOn(couponModel, "findOne").mockResolvedValue({
+      discount: 12,
+      validUpto: new Date(Date.now() + 60000),
+    } as never);
     await expect(service.getDiscountPercentage(" SAVE ", 3)).resolves.toBe(12);
     expect(find).toHaveBeenCalledWith({ code: "SAVE", tenant: 3 });
     await expect(service.getDiscountPercentage("  ", 3)).resolves.toBe(0);
