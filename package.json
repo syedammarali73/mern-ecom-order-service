@@ -11,7 +11,8 @@
     "format": "prettier . --write",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --no-cache --coverage --all --runInBand",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +25,7 @@
     "express-jwt": "^8.4.1",
     "express-validator": "^7.3.2",
     "http-errors": "^2.0.0",
+    "husky": "^9.1.7",
     "js-yaml": "^4.1.0",
     "jwks-rsa": "^3.1.0",
     "kafkajs": "^2.2.4",
@@ -58,5 +60,11 @@
     "tsx": "^4.23.15",
     "typescript": "^5.4.5",
     "typescript-eslint": "^8.76.0"
+  },
+  "lint-staged": {
+        "*.ts": [
+            "prettier --write",
+            "eslint --fix"
+        ]
   }
 }
